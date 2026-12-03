@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, X, ChevronDown, Package, Truck } from 'lucide-react';
+import { Search, X, ChevronDown, ExternalLink, Package, Truck } from 'lucide-react';
 import { supabase } from '../../supabase';
 
 // Consulta PÚBLICA de Nota de Venta (sin login, sin navbar) — único acceso
@@ -21,6 +21,27 @@ const ESTADO_COLOR = {
 };
 const val = (v) => (v == null || v === '' ? '—' : String(v));
 const fecha = (v) => (v ? String(v).slice(0, 10) : '—');
+export const TRANSFARMA_TRACKING_URL = 'https://apptransfarma.cl/seguimiento-buscador/';
+
+const normalizarTransportista = (value) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+export const esTransfarma = (transportista) =>
+  normalizarTransportista(transportista).includes('transfarma');
+
+export function getSeguimientoTransfarma(operacion) {
+  if (!esTransfarma(operacion?.transportista)) return null;
+
+  const numeroEnvio = String(operacion.numero_envio || '').trim();
+  return {
+    numeroEnvio: numeroEnvio || null,
+    trackingUrl: TRANSFARMA_TRACKING_URL
+  };
+}
 
 function InfoSection({ titulo, children }) {
   const rows = React.Children.toArray(children).filter(Boolean);
@@ -49,6 +70,42 @@ function Row({ label, value, color }) {
         </span>
       ) : (
         <span className="text-slate-700 font-bold">{d}</span>
+      )}
+    </div>
+  );
+}
+
+export function SeguimientoTransfarma({ operacion }) {
+  const seguimiento = getSeguimientoTransfarma(operacion);
+  if (!seguimiento) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 p-3">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-cyan-800">
+        <Truck size={15} aria-hidden="true" />
+        Seguimiento Transfarma
+      </div>
+      {seguimiento.numeroEnvio ? (
+        <div className="mt-2 flex items-baseline gap-2 text-sm">
+          <span className="text-xs text-cyan-700">OT / N° de envío</span>
+          <strong className="text-slate-800">{seguimiento.numeroEnvio}</strong>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-cyan-800">La OT aún no está informada para este envío.</p>
+      )}
+      <a
+        href={seguimiento.trackingUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-cyan-700 px-3 py-2 text-xs font-black text-white transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
+      >
+        Consultar seguimiento en Transfarma
+        <ExternalLink size={14} aria-hidden="true" />
+      </a>
+      {seguimiento.numeroEnvio && (
+        <p className="mt-2 text-[11px] text-cyan-800">
+          Ingresa esta OT o número de envío en el portal de Transfarma.
+        </p>
       )}
     </div>
   );
@@ -264,6 +321,7 @@ export default function ConsultaNV() {
                           <Row label="Tipo Despacho" value={r.tipo_despacho} />
                           <Row label="Transportista" value={r.transportista} />
                           <Row label="Bultos" value={r.bultos} />
+                          <SeguimientoTransfarma operacion={r} />
                         </InfoSection>
                         <InfoSection titulo="Fechas Clave">
                           <Row label="Registro NV" value={fecha(r.fecha_registro_nv)} />
