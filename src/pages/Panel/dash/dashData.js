@@ -1992,6 +1992,7 @@ export async function fetchTVEstados() {
           const item = {
             nv,
             canal,
+            estado: est,
             tipoNv: r.tipo_nv || 'Sin clasificar',
             cliente: r.cliente || '—',
             vendedor: r.vendedor || '—',

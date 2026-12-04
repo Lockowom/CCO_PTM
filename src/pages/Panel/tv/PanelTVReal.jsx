@@ -8,12 +8,14 @@ import { Logger } from '../../../lib/logger';
 import CountUp from './ui/CountUp';
 import { isFeatureFlagEnabled } from '../../../config/featureFlags';
 import { filtrarTipoNv, resumirTiposNv, tipoDeNv } from './tvTipos';
+import { useAuth } from '../../../context/AuthContext';
 
 const REFRESH_MS = 30_000;
 const REALTIME_POLL_SUPPRESS_MS = 60_000;
 const ROTATE_MS = 8_000;
 const PAUSE_AFTER_CLICK_MS = 15_000;
 const TIPOS_NV = ['N.V Mobiliario - Ortopédicos', 'N.V Ortopedia', 'N.V Mobiliario', 'Sin clasificar'];
+const ESTADOS_OCULTOS_INICIALES = ['Entregado', 'NULA', 'RECHAZADO', 'Sin estado'];
 
 const COLORES = {
   [ESTADOS.EN_PROCESO]: '#f59e0b',
@@ -142,6 +144,7 @@ function NvCard({ n, estado }) {
 
 export default function TVDashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const tvV2 = isFeatureFlagEnabled('web_tv_v2');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -149,6 +152,11 @@ export default function TVDashboard() {
   const [error, setError] = useState(null);
   const [sel, setSel] = useState(null);
   const [tipoNv, setTipoNv] = useState('Todos');
+  const [tvConfig, setTvConfig] = useState(null);
+  const [configError, setConfigError] = useState('');
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configDraft, setConfigDraft] = useState([]);
+  const [configSaving, setConfigSaving] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [clock, setClock] = useState(() => new Date());
   const pauseUntilRef = useRef(0);
@@ -156,6 +164,34 @@ export default function TVDashboard() {
   const inFlightLoadRef = useRef(null);
   const lastLoadAtRef = useRef(0);
   const pollSuppressedUntilRef = useRef(0);
+
+  const loadTvConfig = useCallback(async () => {
+    const { data: config, error: configErrorResult } = await supabase
+      .from('tms_panel_tv_config').select('owner_auth_uid,estados_ocultos').eq('id', true).single();
+    if (configErrorResult) { setConfigError('No se pudo cargar la configuración del TV.'); return; }
+    setTvConfig(config);
+    setConfigError('');
+  }, []);
+
+  useEffect(() => {
+    void loadTvConfig();
+    const timer = setInterval(() => void loadTvConfig(), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [loadTvConfig]);
+
+  const ocultos = tvConfig?.estados_ocultos ?? ESTADOS_OCULTOS_INICIALES;
+  const canConfigure = Boolean(tvConfig && user?.auth_uid === tvConfig.owner_auth_uid && user?.rol === 'ADMIN');
+  const guardarTvConfig = async () => {
+    setConfigSaving(true);
+    const { data: saved, error: saveError } = await supabase.from('tms_panel_tv_config')
+      .update({ estados_ocultos: configDraft, updated_at: new Date().toISOString() })
+      .eq('id', true).select('owner_auth_uid,estados_ocultos').single();
+    setConfigSaving(false);
+    if (saveError || !saved) { setConfigError('No se pudo guardar la configuración del TV.'); return; }
+    setTvConfig(saved);
+    setConfigError('');
+    setConfigOpen(false);
+  };
 
   const handleManualSel = useCallback((estado) => {
     setSel((s) => {
@@ -271,21 +307,24 @@ export default function TVDashboard() {
     const timer = setInterval(() => {
       if (!autoRotate && Date.now() < pauseUntilRef.current) return;
       if (!autoRotate && Date.now() >= pauseUntilRef.current) setAutoRotate(true);
-      const nombres = data.estados.map((e) => e.estado);
+      const nombres = data.estados.filter((e) => !ocultos.includes(e.estado)).map((e) => e.estado);
       if (nombres.length === 0) return;
       rotateIdxRef.current = (rotateIdxRef.current + 1) % nombres.length;
       setSel(nombres[rotateIdxRef.current]);
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [data, autoRotate]);
+  }, [data, autoRotate, ocultos]);
 
   // ⚠️ Hooks SIEMPRE antes de cualquier return condicional (reglas de hooks).
   // Guardamos contra data=null para que el orden de hooks sea estable entre renders.
-  const estadosArr = useMemo(() => (data?.estados ?? []).map((e) => {
+  const estadosArr = useMemo(() => (data?.estados ?? []).filter((e) => !ocultos.includes(e.estado)).map((e) => {
     const nvs = filtrarTipoNv(e.nvs, tipoNv);
     return { ...e, nvs, cantidad: nvs.length };
-  }), [data, tipoNv]);
-  const urgentesArr = useMemo(() => filtrarTipoNv(data?.urgentes ?? [], tipoNv), [data, tipoNv]);
+  }), [data, tipoNv, ocultos]);
+  const urgentesArr = useMemo(() => filtrarTipoNv((data?.urgentes ?? []).filter((n) => !ocultos.includes(n.estado)), tipoNv), [data, tipoNv, ocultos]);
+  useEffect(() => {
+    if (sel && sel !== 'URGENTES' && ocultos.includes(sel)) setSel(null);
+  }, [sel, ocultos]);
   const maxCantidad = useMemo(
     () => Math.max(...estadosArr.map((e) => e.cantidad), 1),
     [estadosArr]
@@ -394,6 +433,7 @@ export default function TVDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-6">
+            {canConfigure && <button type="button" onClick={() => { setConfigDraft([...ocultos]); setConfigOpen(true); }} className="rounded-lg border border-gray-600 bg-gray-800 px-4 py-2 text-sm font-bold text-white">Configurar estados</button>}
             {tvV2 && (
               <div
                 className="border-r border-gray-800 pr-6 text-right"
@@ -445,6 +485,28 @@ export default function TVDashboard() {
             </div>
           </div>
         </div>
+
+        {configError && <p role="alert" className="mb-2 text-sm text-amber-300">{configError}</p>}
+        {configOpen && canConfigure && (
+          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-black/70">
+            <section className="w-[620px] max-h-[80%] overflow-y-auto rounded-2xl bg-gray-900 p-6 border border-gray-600" role="dialog" aria-modal="true" aria-labelledby="tv-config-title">
+              <h2 id="tv-config-title" className="text-xl font-bold">Estados visibles en todos los TV</h2>
+              <p className="mt-2 text-sm text-gray-400">Desmarca los estados que quieras ocultar. Las N.V. no se eliminan.</p>
+              <div className="my-5 grid grid-cols-2 gap-3">
+                {[...new Set([ESTADOS.EN_PROCESO, ESTADOS.SHIPPING, ESTADOS.EN_RUTA, ...ESTADOS_OCULTOS_INICIALES, ...(data?.estados || []).map((e) => e.estado), ...configDraft])].map((estado) => (
+                  <label key={estado} className="flex items-center gap-3 rounded-lg bg-gray-800 p-3 text-sm">
+                    <input type="checkbox" checked={!configDraft.includes(estado)} onChange={(e) => setConfigDraft((prev) => e.target.checked ? prev.filter((v) => v !== estado) : [...prev, estado])} />
+                    {estado}
+                  </label>
+                ))}
+              </div>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setConfigOpen(false)} className="rounded-lg bg-gray-700 px-4 py-2">Cancelar</button>
+                <button type="button" disabled={configSaving} onClick={guardarTvConfig} className="rounded-lg bg-orange-600 px-4 py-2 font-bold disabled:opacity-50">{configSaving ? 'Guardando…' : 'Guardar para todos'}</button>
+              </div>
+            </section>
+          </div>
+        )}
 
         <div className="mb-3 flex items-center gap-3 shrink-0">
           <label htmlFor="tv-tipo-nv" className="text-sm font-bold text-gray-300">Tipo de N.V.</label>
