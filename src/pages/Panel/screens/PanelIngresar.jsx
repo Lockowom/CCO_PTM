@@ -53,12 +53,14 @@ import { fetchVendedores } from '../config/configService';
 import { exportToExcel } from '../../../lib/exportExcel';
 import FormNV from '../ingresar/components/FormNV';
 import PillNavEstado from '../ingresar/components/PillNavEstado';
+import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
 import Consolidados from '../ingresar/components/Consolidados';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
 import { preflightGuardar, primerProblema } from '../ingresar/preflight';
 import { sanitizePayload, normNV as normNVLocal, diffNvConflict } from '../ingresar/dataQuality';
 import { versionDeRow } from '../ingresar/optimisticVersion';
+import { filtrarTipoNv, resumirTiposNv } from '../tv/tvTipos';
 import '../ingresar/components/PillNavCanal.css';
 
 const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
@@ -1310,6 +1312,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   const [lista, setLista] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState('Todos');
+  const [filtroTipo, setFiltroTipo] = useState('Todos');
   const [q, setQ] = useState('');
   const [remoto, setRemoto] = useState(null); // resultados de búsqueda en TODA la tabla
   const [localSearch, setLocalSearch] = useState([]);
@@ -1399,10 +1402,11 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   // En búsqueda: se muestran los resultados de TODA la tabla (cualquier estado),
   // sin aplicar el filtro de pills (que es solo de estados activos). Sin término:
   // la lista de activas con su filtro por estado.
-  const filtrada = useMemo(() => {
+  const baseFiltrada = useMemo(() => {
     if (enBusqueda) return fusionarResultadosBusqueda(localSearch, remoto || [], q, { limit: 160 });
     return lista.filter((r) => filtro === 'Todos' || r.estado === filtro);
   }, [enBusqueda, localSearch, remoto, q, lista, filtro]);
+  const filtrada = useMemo(() => filtrarTipoNv(baseFiltrada, filtroTipo), [baseFiltrada, filtroTipo]);
   const visibleRows = useMemo(() => filtrada.slice(0, visibleCount), [filtrada, visibleCount]);
   const conteo = useMemo(() => {
     const m = {};
@@ -1413,15 +1417,15 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   }, [lista]);
   const conteoTipos = useMemo(() => {
     const tipos = ['N.V Mobiliario - Ortopédicos', 'N.V Ortopedia', 'N.V Mobiliario', 'Sin clasificar'];
-    return tipos.map((tipo) => ({ tipo, cantidad: filtrada.filter((nv) => (nv.tipoNv || 'Sin clasificar') === tipo).length }));
-  }, [filtrada]);
+    return resumirTiposNv(baseFiltrada, tipos);
+  }, [baseFiltrada]);
 
   useEffect(() => {
     setVisibleCount((prev) => {
       const nextBase = Math.min(filtrada.length, INITIAL_VISIBLE_ROWS);
       return prev === nextBase && prev <= filtrada.length ? prev : nextBase;
     });
-  }, [enBusqueda, filtro, q, filtrada.length]);
+  }, [enBusqueda, filtro, filtroTipo, q, filtrada.length]);
 
   useEffect(() => {
     if (!sel || opts) return;
@@ -1481,12 +1485,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
             />
           );
         })()}
-      <section aria-label="Conteo de N.V. por tipo" className="rounded-xl border border-gray-200 bg-white p-3">
-        <p className="mb-2 text-xs font-bold text-gray-600">N.V. por tipo · {enBusqueda ? 'resultados de búsqueda' : 'estado seleccionado'}</p>
-        <div className="flex flex-wrap gap-2">
-          {conteoTipos.map(({ tipo, cantidad }) => <span key={tipo} className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">{tipo}: <b className="text-gray-900">{cantidad}</b></span>)}
-        </div>
-      </section>
+      <FiltroTiposNV conteoTipos={conteoTipos} total={baseFiltrada.length} valor={filtroTipo} onChange={setFiltroTipo} enBusqueda={enBusqueda} />
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-[12px] text-gray-400">
           {enBusqueda
