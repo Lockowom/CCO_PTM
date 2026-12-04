@@ -116,6 +116,8 @@ export function calidadDatos(st, { autoFill }) {
  */
 export function preflightGuardar(st, ctx = {}) {
   const rules = [
+    () => st?.mode === 'create' && !['N.V Mobiliario - Ortopédicos', 'N.V Ortopedia', 'N.V Mobiliario'].includes(st?.tipoNv)
+      ? { field: 'tipoNv', message: 'Selecciona el tipo de N.V.', code: 'TIPO_NV_REQUERIDO' } : null,
     () => requiereEstado(st),
     () => pausaShippingRequiereMotivo(st, ctx.originalShippingSubestado),
     () => pausaShippingBloqueaAvance(st, ctx.originalShippingSubestado, ctx.estadoOriginal),

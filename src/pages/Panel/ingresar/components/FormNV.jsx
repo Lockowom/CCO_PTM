@@ -55,6 +55,7 @@ export default function FormNV({
     shippingSubestado,
     shippingPausaMotivo,
     tipoDespacho,
+    tipoNv,
     transportista,
     fechaCompromiso,
     fechaAprobacion,
@@ -674,6 +675,17 @@ export default function FormNV({
             <h2 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-4">
               Logística
             </h2>
+            {mode === 'create' && (
+              <div className="mb-5">
+                <label className="field-label" htmlFor="tipo-nv">Tipo de N.V. *</label>
+                <select id="tipo-nv" className="field-input" value={tipoNv} onChange={(e) => patch({ tipoNv: e.target.value })} required>
+                  <option value="">Selecciona un tipo de N.V.</option>
+                  <option value="N.V Mobiliario - Ortopédicos">N.V Mobiliario - Ortopédicos</option>
+                  <option value="N.V Ortopedia">N.V Ortopedia</option>
+                  <option value="N.V Mobiliario">N.V Mobiliario</option>
+                </select>
+              </div>
+            )}
             <label className="field-label">Estado *</label>
             <div className="mb-5">
               <PillNavEstado

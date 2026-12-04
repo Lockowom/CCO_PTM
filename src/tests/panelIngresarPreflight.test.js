@@ -253,11 +253,18 @@ describe('PR-016 · preflight (validación centralizada de guardado)', () => {
 
   it('preflight pasa cuando el contexto es válido', () => {
     const pf = preflightGuardar(
-      { mode: 'create', estado: ESTADOS.EN_PROCESO, canal: 'ptm' },
+      { mode: 'create', estado: ESTADOS.EN_PROCESO, canal: 'ptm', tipoNv: 'N.V Ortopedia' },
       { autoFill: { cliente: 'Farmacia X' }, editAccess: { permitida: true } }
     );
     expect(pf.ok).toBe(true);
     expect(pf.problems).toEqual([]);
+  });
+
+  it('exige tipo de N.V. al crear pero no al actualizar una N.V. anterior', () => {
+    const ctx = { autoFill: { cliente: 'Farmacia X' }, editAccess: { permitida: true } };
+    const base = { estado: ESTADOS.EN_PROCESO, canal: 'ptm' };
+    expect(preflightGuardar({ ...base, mode: 'create' }, ctx).problems.map(p => p.code)).toContain('TIPO_NV_REQUERIDO');
+    expect(preflightGuardar({ ...base, mode: 'update' }, ctx).problems.map(p => p.code)).not.toContain('TIPO_NV_REQUERIDO');
   });
 });
 

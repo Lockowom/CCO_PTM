@@ -2066,6 +2066,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
       estado: st.estado,
       urgente: st.urgente,
       tipoDespacho: st.tipoDespacho,
+      ...(st.mode === 'create' ? { tipoNv: st.tipoNv } : {}),
       transportista: st.transportista,
       fechaCompromiso: st.fechaCompromiso,
       fechaAprobacion: st.fechaAprobacion,

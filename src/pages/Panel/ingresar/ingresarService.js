@@ -995,6 +995,7 @@ const EXPORT_COLS = [
   ['centro_costo', 'CENTRO COSTO'],
   ['division', 'DIVISIÓN'],
   ['estado', 'ESTADO'],
+  ['tipo_nv', 'TIPO DE N.V.'],
   ['urgente', 'URGENTE'],
   ['tipo_despacho', 'TIPO DESPACHO'],
   ['transportista', 'TRANSPORTISTA'],
