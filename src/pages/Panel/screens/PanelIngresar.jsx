@@ -557,7 +557,8 @@ function DetalleDrawer({
                     { l: 'Cliente', v: data.cliente },
                     { l: 'Vendedor', v: data.vendedor },
                     { l: 'C. Costo', v: data.ccosto || data.centro_costo },
-                    { l: 'División', v: data.division }
+                    { l: 'División', v: data.division },
+                    { l: 'Tipo de N.V.', v: data.tipo_nv || 'Sin clasificar' }
                   ]
                     .filter((x) => x.v)
                     .map((x) => (
@@ -1262,6 +1263,7 @@ const NvRow = memo(function NvRow({ i, onOpen }) {
           {i.cliente || '—'}
           {i.vendedor ? ` · ${i.vendedor}` : ''}
         </span>
+        <span className="block text-[11px] text-gray-500 mt-0.5">Tipo de N.V.: {i.tipoNv || 'Sin clasificar'}</span>
         {(i.guia || i.factura) && (
           <span className="block text-[11px] text-gray-400 truncate mt-0.5">
             {i.guia ? `Guía: ${i.guia}` : ''}
@@ -1321,7 +1323,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
 
   const cargar = useCallback((force = false) => {
     setLoading(true);
-    listaActivas({ force, full: false, limit: 400 })
+    listaActivas({ force, full: true })
       .then((rows) => {
         setLista(rows);
         setLoading(false);
@@ -1409,6 +1411,10 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
     });
     return m;
   }, [lista]);
+  const conteoTipos = useMemo(() => {
+    const tipos = ['N.V Mobiliario - Ortopédicos', 'N.V Ortopedia', 'N.V Mobiliario', 'Sin clasificar'];
+    return tipos.map((tipo) => ({ tipo, cantidad: filtrada.filter((nv) => (nv.tipoNv || 'Sin clasificar') === tipo).length }));
+  }, [filtrada]);
 
   useEffect(() => {
     setVisibleCount((prev) => {
@@ -1475,6 +1481,12 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
             />
           );
         })()}
+      <section aria-label="Conteo de N.V. por tipo" className="rounded-xl border border-gray-200 bg-white p-3">
+        <p className="mb-2 text-xs font-bold text-gray-600">N.V. por tipo · {enBusqueda ? 'resultados de búsqueda' : 'estado seleccionado'}</p>
+        <div className="flex flex-wrap gap-2">
+          {conteoTipos.map(({ tipo, cantidad }) => <span key={tipo} className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">{tipo}: <b className="text-gray-900">{cantidad}</b></span>)}
+        </div>
+      </section>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-[12px] text-gray-400">
           {enBusqueda

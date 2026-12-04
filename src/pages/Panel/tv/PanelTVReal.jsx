@@ -7,11 +7,13 @@ import { supabase } from '../../../supabase';
 import { Logger } from '../../../lib/logger';
 import CountUp from './ui/CountUp';
 import { isFeatureFlagEnabled } from '../../../config/featureFlags';
+import { filtrarTipoNv, resumirTiposNv, tipoDeNv } from './tvTipos';
 
 const REFRESH_MS = 30_000;
 const REALTIME_POLL_SUPPRESS_MS = 60_000;
 const ROTATE_MS = 8_000;
 const PAUSE_AFTER_CLICK_MS = 15_000;
+const TIPOS_NV = ['N.V Mobiliario - Ortopédicos', 'N.V Ortopedia', 'N.V Mobiliario', 'Sin clasificar'];
 
 const COLORES = {
   [ESTADOS.EN_PROCESO]: '#f59e0b',
@@ -146,6 +148,7 @@ export default function TVDashboard() {
   const [lastUpdate, setLastUpdate] = useState('');
   const [error, setError] = useState(null);
   const [sel, setSel] = useState(null);
+  const [tipoNv, setTipoNv] = useState('Todos');
   const [autoRotate, setAutoRotate] = useState(true);
   const [clock, setClock] = useState(() => new Date());
   const pauseUntilRef = useRef(0);
@@ -278,8 +281,11 @@ export default function TVDashboard() {
 
   // ⚠️ Hooks SIEMPRE antes de cualquier return condicional (reglas de hooks).
   // Guardamos contra data=null para que el orden de hooks sea estable entre renders.
-  const estadosArr = data?.estados ?? [];
-  const urgentesArr = data?.urgentes ?? [];
+  const estadosArr = useMemo(() => (data?.estados ?? []).map((e) => {
+    const nvs = filtrarTipoNv(e.nvs, tipoNv);
+    return { ...e, nvs, cantidad: nvs.length };
+  }), [data, tipoNv]);
+  const urgentesArr = useMemo(() => filtrarTipoNv(data?.urgentes ?? [], tipoNv), [data, tipoNv]);
   const maxCantidad = useMemo(
     () => Math.max(...estadosArr.map((e) => e.cantidad), 1),
     [estadosArr]
@@ -346,7 +352,9 @@ export default function TVDashboard() {
     );
   }
 
-  const { estados, total, urgentes } = data;
+  const estados = estadosArr;
+  const urgentes = urgentesArr;
+  const total = estados.reduce((sum, estado) => sum + estado.cantidad, 0);
   const numEstados = estados.length || 1;
   const detalleColor = sel === 'URGENTES' ? '#ef4444' : sel ? COLORES[sel] || '#6b7280' : '#6b7280';
   const detalleEstado = sel === 'URGENTES' ? 'URGENTES' : sel || '';
@@ -421,7 +429,7 @@ export default function TVDashboard() {
                 end={total}
                 className="text-5xl font-black tabular-nums text-orange-400 leading-none"
               />
-              <p className="text-gray-500 text-xs font-medium mt-0.5">NV activas</p>
+              <p className="text-gray-500 text-xs font-medium mt-0.5">N.V. en todos los estados</p>
             </div>
             <div className="flex flex-col items-end gap-1 border-l border-gray-800 pl-5">
               <div className="flex items-center gap-1.5">
@@ -436,6 +444,14 @@ export default function TVDashboard() {
               <span className="text-gray-600 text-[10px] font-mono">{lastUpdate}</span>
             </div>
           </div>
+        </div>
+
+        <div className="mb-3 flex items-center gap-3 shrink-0">
+          <label htmlFor="tv-tipo-nv" className="text-sm font-bold text-gray-300">Tipo de N.V.</label>
+          <select id="tv-tipo-nv" value={tipoNv} onChange={(e) => setTipoNv(e.target.value)} className="rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white">
+            <option value="Todos">Todos los tipos</option>
+            {TIPOS_NV.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+          </select>
         </div>
 
         {/* Cuerpo: barras (izq) + detalle (der) */}
@@ -464,6 +480,11 @@ export default function TVDashboard() {
                     <span className="text-gray-200 text-sm font-semibold text-right truncate">
                       {e.estado}
                     </span>
+                  </div>
+                  <div className="w-44 shrink-0 text-[10px] text-gray-400 leading-4">
+                    {resumirTiposNv(e.nvs, TIPOS_NV).map(({ tipo, cantidad }) =>
+                      cantidad > 0 ? <div key={tipo}>{tipo}: <b className="text-white">{cantidad}</b></div> : null
+                    )}
                   </div>
                   <div
                     className="flex-1 bg-gray-800/40 rounded-lg overflow-hidden relative"
@@ -494,7 +515,7 @@ export default function TVDashboard() {
               );
             })}
             {estados.length === 0 && (
-              <p className="text-gray-600 text-2xl text-center">Sin NVs activas</p>
+              <p className="text-gray-600 text-2xl text-center">Sin N.V.</p>
             )}
           </div>
 
@@ -542,6 +563,7 @@ export default function TVDashboard() {
                       style={{ animationDelay: `${Math.min(i * 40, 400)}ms` }}
                     >
                       <NvCard n={n} estado={detalleEstado} />
+                      <div className="px-4 pb-1 text-[10px] text-gray-400">{tipoDeNv(n)}</div>
                     </div>
                   ))
                 )}

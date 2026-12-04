@@ -281,7 +281,7 @@ export const esClienteOrange = (cliente) => {
 
 // ── Lista de N.V. activas (pestaña Buscar) ──────────────────────────────────
 const LISTA_COLS =
-  'id,nv_ptm,nv_orange,nv_farmapack,varios,cliente,vendedor,estado,transportista,fecha_compromiso,guia,factura,fecha_aprobacion,fecha_aprobacion_real,urgente,fecha_estado,reabierta,motivo_reapertura,shipping_subestado,shipping_pausa_desde,shipping_pausa_motivo,shipping_pausa_elegible_sla';
+  'id,nv_ptm,nv_orange,nv_farmapack,varios,cliente,vendedor,estado,tipo_nv,transportista,fecha_compromiso,guia,factura,fecha_aprobacion,fecha_aprobacion_real,urgente,fecha_estado,reabierta,motivo_reapertura,shipping_subestado,shipping_pausa_desde,shipping_pausa_motivo,shipping_pausa_elegible_sla';
 
 // Mapea una fila de tms_operaciones al item que consume la lista/drawer de Buscar.
 function mapOperacionRow(r) {
@@ -295,6 +295,7 @@ function mapOperacionRow(r) {
     cliente: r.cliente || '',
     vendedor: r.vendedor || '',
     estado: r.estado || '',
+    tipoNv: r.tipo_nv || '',
     transportista: r.transportista || '',
     fechaCompromiso: soloFecha(r.fecha_compromiso),
     guia: r.guia || '',
@@ -730,7 +731,7 @@ export async function opciones({ force = false, includeHistoricos = false } = {}
 
 // ── Lookup de una N.V. (preview para editar) ────────────────────────────────
 const PREVIEW =
-  'id,row_version,nv_ptm,nv_orange,nv_farmapack,varios,cliente,vendedor,centro_costo,division,estado,transportista,tipo_despacho,fecha_aprobacion,fecha_aprobacion_real,fecha_compromiso,fecha_facturacion,fecha_despacho,fecha_estado,fecha_registro_nv,fecha_en_proceso,fecha_shipping,fecha_en_ruta,fecha_entregado,factura,guia,bultos,valor_factura,numero_envio,urgente,incidencia,estado_incidencia,observaciones_incidencia,reabierta,fecha_reapertura,motivo_reapertura,shipping_subestado,shipping_pausa_desde,shipping_pausa_hasta,shipping_pausa_motivo,shipping_pausa_total_segundos,shipping_pausa_elegible_sla,incidencia_area,incidencia_origen,incidencia_reportada_at';
+  'id,row_version,nv_ptm,nv_orange,nv_farmapack,varios,cliente,vendedor,centro_costo,division,estado,tipo_nv,transportista,tipo_despacho,fecha_aprobacion,fecha_aprobacion_real,fecha_compromiso,fecha_facturacion,fecha_despacho,fecha_estado,fecha_registro_nv,fecha_en_proceso,fecha_shipping,fecha_en_ruta,fecha_entregado,factura,guia,bultos,valor_factura,numero_envio,urgente,incidencia,estado_incidencia,observaciones_incidencia,reabierta,fecha_reapertura,motivo_reapertura,shipping_subestado,shipping_pausa_desde,shipping_pausa_hasta,shipping_pausa_motivo,shipping_pausa_total_segundos,shipping_pausa_elegible_sla,incidencia_area,incidencia_origen,incidencia_reportada_at';
 // Catálogo maestro NV → cliente/vendedor (hojas CARGA). Fuente precisa.
 export async function buscarNvCatalogo(canal, nv) {
   const t = normNV(nv);

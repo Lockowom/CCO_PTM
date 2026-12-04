@@ -537,15 +537,16 @@ function dedupePorNv(rows) {
 }
 
 // Trae la última fila real por N.V. y deja solo las que siguen activas.
-async function fetchActivas(columns) {
+async function fetchActivas(columns, incluirTodos = false) {
   const allRows = [];
   let from = 0;
   const pageSize = 1000;
   while (true) {
-    const { data, error } = await supabase
+    let query = supabase
       .from(OPERACIONES_READ_VIEW)
-      .select(columns)
-      .in('estado', ESTADOS_DB_ACTIVOS)
+      .select(columns);
+    if (!incluirTodos) query = query.in('estado', ESTADOS_DB_ACTIVOS);
+    const { data, error } = await query
       .order('fecha_estado', { ascending: false, nullsFirst: false })
       .order('id', { ascending: false })
       .range(from, from + pageSize - 1);
@@ -1959,7 +1960,7 @@ export async function fetchTVEstados() {
 
       const run = async () => {
         const rows = await fetchActivas(
-          'nv_ptm, nv_orange, nv_farmapack, varios, cliente, vendedor, transportista, estado, fecha_compromiso, fecha_estado, fecha_despacho, fecha_entregado, fecha_aprobacion, fecha_aprobacion_real, urgente, shipping_subestado, shipping_pausa_desde, shipping_pausa_motivo, shipping_pausa_elegible_sla'
+          'nv_ptm, nv_orange, nv_farmapack, varios, cliente, vendedor, transportista, estado, tipo_nv, fecha_compromiso, fecha_estado, fecha_despacho, fecha_entregado, fecha_aprobacion, fecha_aprobacion_real, urgente, shipping_subestado, shipping_pausa_desde, shipping_pausa_motivo, shipping_pausa_elegible_sla', true
         );
         const hoyMs = Date.now();
         const msPerDay = 1000 * 60 * 60 * 24;
@@ -1970,11 +1971,8 @@ export async function fetchTVEstados() {
         const urgentes = [];
         let total = 0;
 
-        const FINALIZADOS = [ESTADOS.ENTREGADO, ESTADOS.RECIBIDO_CONFORME, ESTADOS.RECIBIDO_OBS];
-
         rows.forEach((r) => {
           const est = normalizaEstado(r.estado) || 'Sin estado';
-          if (FINALIZADOS.includes(est)) return;
           const nv =
             (r.nv_ptm && String(r.nv_ptm)) || r.nv_orange || r.nv_farmapack || r.varios || '?';
           const canal = r.nv_ptm
@@ -1994,6 +1992,7 @@ export async function fetchTVEstados() {
           const item = {
             nv,
             canal,
+            tipoNv: r.tipo_nv || 'Sin clasificar',
             cliente: r.cliente || '—',
             vendedor: r.vendedor || '—',
             transportista: r.transportista || '—',
@@ -2023,7 +2022,7 @@ export async function fetchTVEstados() {
           total++;
         });
 
-        const ORDEN = ESTADOS_ACTIVOS;
+        const ORDEN = [...ESTADOS_ACTIVOS, ESTADOS.ENTREGADO, ...Object.keys(grupos).filter((e) => ![...ESTADOS_ACTIVOS, ESTADOS.ENTREGADO].includes(e))];
         const estados = ORDEN.filter((e) => (grupos[e]?.length || 0) > 0).map((e) => ({
           estado: e,
           cantidad: grupos[e].length,
