@@ -520,6 +520,9 @@ function DetalleDrawer({
               <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
                 {item.canal}
               </span>
+              {String(item.canal).toLowerCase() === 'varios' && (
+                <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{data?.varios_tipo || item.variosTipo || 'Sin especificar'}</span>
+              )}
             </div>
             <div className="flex items-center gap-1.5 mt-1">
               <span
@@ -560,6 +563,7 @@ function DetalleDrawer({
                     { l: 'Vendedor', v: data.vendedor },
                     { l: 'C. Costo', v: data.ccosto || data.centro_costo },
                     { l: 'División', v: data.division },
+                    ...(String(item.canal).toLowerCase() === 'varios' ? [{ l: 'Tipo de Varios', v: data.varios_tipo || 'Sin especificar' }] : []),
                     { l: 'Tipo de N.V.', v: data.tipo_nv || 'Sin clasificar' }
                   ]
                     .filter((x) => x.v)
@@ -1259,6 +1263,7 @@ const NvRow = memo(function NvRow({ i, onOpen }) {
           <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
             {i.canal}
           </span>
+          {String(i.canal).toLowerCase() === 'varios' && <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{i.variosTipo || 'Sin especificar'}</span>}
           {i.urgente && <span className="text-[11px]">🚨</span>}
         </span>
         <span className="block text-[12px] text-gray-500 truncate mt-0.5">

@@ -125,6 +125,7 @@ export const useFormNVStore = create((set) => ({
       const autoFC = (autoFill && autoFill.fecha_compromiso) || '';
       return {
         mode: 'create',
+        variosTipo: '',
         estado: ESTADOS.EN_PROCESO,
         shippingSubestado: '',
         shippingPausaMotivo: '',

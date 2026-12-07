@@ -266,6 +266,13 @@ describe('PR-016 · preflight (validación centralizada de guardado)', () => {
     expect(preflightGuardar({ ...base, mode: 'create' }, ctx).problems.map(p => p.code)).toContain('TIPO_NV_REQUERIDO');
     expect(preflightGuardar({ ...base, mode: 'update' }, ctx).problems.map(p => p.code)).not.toContain('TIPO_NV_REQUERIDO');
   });
+
+  it('solicita el subtipo de Varios al crear, sin bloquear registros antiguos', () => {
+    const base = { estado: ESTADOS.EN_PROCESO, canal: 'varios', tipoNv: 'N.V Ortopedia' };
+    expect(preflightGuardar({ ...base, mode: 'create' }, {}).problems.map(p => p.code)).toContain('VARIOS_TIPO_REQUERIDO');
+    expect(preflightGuardar({ ...base, mode: 'create', variosTipo: 'DEMO' }, {}).problems.map(p => p.code)).not.toContain('VARIOS_TIPO_REQUERIDO');
+    expect(preflightGuardar({ ...base, mode: 'update' }, {}).problems.map(p => p.code)).not.toContain('VARIOS_TIPO_REQUERIDO');
+  });
 });
 
 describe('PR-016 · optimistic version (row_version como versión)', () => {
