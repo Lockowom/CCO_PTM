@@ -244,8 +244,11 @@ const LocationGroup = React.memo(
 
 const WmsLocations = () => {
   const { inventory, loading, loaded, lastLoadedAt, fetchWarehouseData } = useWarehouseStore();
-  const { hasPermission, canAccessRoute } = useAuth();
-  const canViewHistory = hasPermission('manage_locations');
+  const { user, hasPermission, canAccessRoute } = useAuth();
+  // La navegación avanzada de Ubicaciones es exclusiva del rol ADMIN.
+  // manage_locations por sí solo no debe alterar el consultor tradicional.
+  const isAdminRole = user?.rol === 'ADMIN';
+  const canViewHistory = isAdminRole && hasPermission('manage_locations');
   const [view, setView] = useState('consulta');
   const [findingDraft, setFindingDraft] = useState(null);
   const [simulationDimensions, setSimulationDimensions] = useState(null);
@@ -263,11 +266,11 @@ const WmsLocations = () => {
   const searchRef = useRef(null);
 
   useEffect(() => {
-    if (!canViewHistory && ['dimensiones', 'historial', 'observaciones', 'unidad', 'hallazgos', 'borradores', 'sincronizacion'].includes(view)) {
+    if ((!isAdminRole && view !== 'consulta') || (!canViewHistory && ['dimensiones', 'historial', 'observaciones', 'unidad', 'hallazgos', 'borradores', 'sincronizacion'].includes(view))) {
       setSimulationDimensions(null);
       setView('consulta');
     }
-  }, [canViewHistory, view]);
+  }, [canViewHistory, isAdminRole, view]);
 
   useEffect(() => {
     const location = searchParams.get('ubicacion');
@@ -582,7 +585,7 @@ const WmsLocations = () => {
     { key: 'empty', label: 'Vacías' }
   ];
 
-  if (view !== 'consulta') {
+  if (isAdminRole && view !== 'consulta') {
     return <div className="h-full overflow-y-auto bg-[#F9FAFB]">
       <header className="px-4 pt-6 text-center"><h1 className="text-2xl font-black text-orange-600 sm:text-4xl">Ubicaciones</h1>
         <LocationNavigation view={view} onChange={(next) => { if (next === 'capacidad') setSimulationDimensions(null); setView(next); }} canViewHistory={canViewHistory} canAccessRoute={canAccessRoute} />
@@ -623,7 +626,7 @@ const WmsLocations = () => {
           <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
             Inventario WMS y ubicaciones visuales de Put Away, siempre sincronizados
           </p>
-          <LocationNavigation view={view} onChange={(next) => { if (next === 'capacidad') setSimulationDimensions(null); setView(next); }} canViewHistory={canViewHistory} canAccessRoute={canAccessRoute} />
+          {isAdminRole && <LocationNavigation view={view} onChange={(next) => { if (next === 'capacidad') setSimulationDimensions(null); setView(next); }} canViewHistory={canViewHistory} canAccessRoute={canAccessRoute} />}
 
           {/* Barra de búsqueda con halo animado al enfocar */}
           <div className="relative mt-5 group">
