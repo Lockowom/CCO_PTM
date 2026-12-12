@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
   X,
@@ -17,6 +18,25 @@ import { useWarehouseStore } from '../../stores/warehouseStore';
 import { useCalidadFlags } from '../../hooks/useCalidadFlags';
 import CalidadBadge from '../../components/ui/CalidadBadge';
 import LocationReportModal from '../../components/locations/LocationReportModal';
+import { useAuth } from '../../context/AuthContext';
+import LocationOverview from './locations/LocationOverview';
+import LocationHistory from './locations/LocationHistory';
+import CapacitySimulator from './locations/CapacitySimulator';
+import LocationInsights from './locations/LocationInsights';
+import { fetchSkuRotation } from './locations/locationReadService';
+import LocationTraceability from './locations/LocationTraceability';
+import LocationAbsDistribution from './locations/LocationAbsDistribution';
+import LocationObservations from './locations/LocationObservations';
+import LocationPlanning from './locations/LocationPlanning';
+import LocationScanner from './locations/LocationScanner';
+import LogisticUnitHistory from './locations/LogisticUnitHistory';
+import LocationDrafts from './locations/LocationDrafts';
+import LocationDimensions from './locations/LocationDimensions';
+import LocationRackGrid from './locations/LocationRackGrid';
+import LocationFindings from './locations/LocationFindings';
+import OfflineLocationCatalog from './locations/OfflineLocationCatalog';
+import SpatialMap from './locations/SpatialMap';
+import LocationCommandQueue from './locations/LocationCommandQueue';
 import { supabase } from '../../supabase';
 import {
   absAssignmentCopy,
@@ -28,6 +48,21 @@ import {
 // Estimaciones iniciales; la altura real la mide el virtualizer (measureElement).
 const COLLAPSED_HEIGHT = 92;
 const ITEM_HEIGHT = 44;
+
+function LocationNavigation({ view, onChange, canViewHistory, canAccessRoute }) {
+  const groups = [
+    ['Consultar', [['consulta', 'Consultor'], ['general', 'Vista general'], ['trazabilidad', 'Lotes y series'], ['abs', 'Distribución ABS'], ['escanear', 'Consultar QR'], ['catalogo-local', 'Catálogo sin conexión']]],
+    ['Planificación y mapas', [['planificacion', 'Posiciones para revisión'], ['capacidad', 'Simulador de capacidad'], ['mapa-parcial', 'Vista por rack'], ['matriz-rack', 'Matriz por rack'], ['mapa-3d', 'Mapa 3D declarado'], ['senales', 'Señales para revisión']]],
+    ...(canViewHistory ? [['Gestión y auditoría', [['dimensiones', 'Dimensiones'], ['historial', 'Historial'], ['observaciones', 'Verificaciones y unidades'], ['unidad', 'Historial de unidad'], ['hallazgos', 'Hallazgos'], ['borradores', 'Borradores locales'], ['sincronizacion', 'Sincronización de Ubicaciones']]]] : [])
+  ];
+  return <nav aria-label="Secciones de Ubicaciones" className="space-y-3 py-4">
+    <div className="flex flex-wrap items-center justify-center gap-2">{[['consulta', 'Consultor'], ['general', 'Vista general'], ['planificacion', 'Planificación']].map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => onChange(value)} className={`rounded-lg px-3 py-2 text-xs font-bold ${view === value ? 'bg-orange-600 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-orange-50'}`}>{label}</button>)}</div>
+    <label className="mx-auto block max-w-md text-left text-xs font-bold text-slate-600">Todas las secciones<select aria-label="Seleccionar sección de Ubicaciones" value={view} onChange={(event) => onChange(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">{groups.map(([label, items]) => <optgroup key={label} label={label}>{items.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</optgroup>)}</select></label>
+    <div className="flex flex-wrap justify-center gap-2">{canAccessRoute('/queries/heatmap') && <Link to="/queries/heatmap" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-orange-50">Mapa existente</Link>}
+    {canAccessRoute('/admin/locations') && <Link to="/admin/locations" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-orange-50">Administración y catálogo</Link>}
+    {canAccessRoute('/admin/location-requests') && <Link to="/admin/location-requests" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-orange-50">Solicitudes</Link>}</div>
+  </nav>;
+}
 
 const LocationGroup = React.memo(
   ({
@@ -208,9 +243,15 @@ const LocationGroup = React.memo(
 );
 
 const WmsLocations = () => {
-  const { inventory, stats, loading, fetchWarehouseData } = useWarehouseStore();
+  const { inventory, loading, loaded, lastLoadedAt, fetchWarehouseData } = useWarehouseStore();
+  const { hasPermission, canAccessRoute } = useAuth();
+  const canViewHistory = hasPermission('manage_locations');
+  const [view, setView] = useState('consulta');
+  const [findingDraft, setFindingDraft] = useState(null);
+  const [simulationDimensions, setSimulationDimensions] = useState(null);
   const { flagForItem } = useCalidadFlags();
   const [search, setSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [stockFilter, setStockFilter] = useState('all');
   const [sortAsc, setSortAsc] = useState(true);
   const [expandedKeys, setExpandedKeys] = useState(new Set());
@@ -220,6 +261,26 @@ const WmsLocations = () => {
   const [absSearchResult, setAbsSearchResult] = useState({ rotation: null, assignment: null });
   const parentRef = useRef(null);
   const searchRef = useRef(null);
+
+  useEffect(() => {
+    if (!canViewHistory && ['dimensiones', 'historial', 'observaciones', 'unidad', 'hallazgos', 'borradores', 'sincronizacion'].includes(view)) {
+      setSimulationDimensions(null);
+      setView('consulta');
+    }
+  }, [canViewHistory, view]);
+
+  useEffect(() => {
+    const location = searchParams.get('ubicacion');
+    const unit = searchParams.get('unidad');
+    if (unit && unit.length <= 100 && canViewHistory) {
+      setView('unidad');
+      return;
+    }
+    if (location && location.length <= 100) {
+      setSearch(location.trim());
+      setView('consulta');
+    }
+  }, [searchParams, canViewHistory]);
 
   useEffect(() => {
     fetchWarehouseData();
@@ -317,11 +378,7 @@ const WmsLocations = () => {
     let active = true;
     const timer = window.setTimeout(async () => {
       const [rotationResult, assignmentResult] = await Promise.all([
-        supabase
-          .from('wms_sku_rotacion')
-          .select('codigo, abs_categoria, rotacion')
-          .eq('codigo', codigo)
-          .maybeSingle(),
+        fetchSkuRotation(codigo),
         supabase
           .from('wms_abs_asignaciones')
           .select('ubicacion, es_ubicacion_abs, estado, asignada_en, cerrada_en, motivo_cierre')
@@ -381,7 +438,9 @@ const WmsLocations = () => {
           (item) =>
             (item.ubicacion || '').toLowerCase().includes(q) ||
             (item.codigo || '').toLowerCase().includes(q) ||
-            (item.descripcion || '').toLowerCase().includes(q)
+            (item.descripcion || '').toLowerCase().includes(q) ||
+            String(item.serie || '').toLowerCase().includes(q) ||
+            String(item.partida || '').toLowerCase().includes(q)
         );
       } else {
         matching = group.allItems;
@@ -523,6 +582,31 @@ const WmsLocations = () => {
     { key: 'empty', label: 'Vacías' }
   ];
 
+  if (view !== 'consulta') {
+    return <div className="h-full overflow-y-auto bg-[#F9FAFB]">
+      <header className="px-4 pt-6 text-center"><h1 className="text-2xl font-black text-orange-600 sm:text-4xl">Ubicaciones</h1>
+        <LocationNavigation view={view} onChange={(next) => { if (next === 'capacidad') setSimulationDimensions(null); setView(next); }} canViewHistory={canViewHistory} canAccessRoute={canAccessRoute} />
+      </header>
+      {view === 'general' && <LocationOverview inventory={inventory} inventoryLoaded={loaded} lastLoadedAt={lastLoadedAt} canViewHistory={canViewHistory} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'capacidad' && <CapacitySimulator dimensions={canViewHistory ? simulationDimensions : null} />}
+      {view === 'dimensiones' && canViewHistory && <LocationDimensions onSimulate={(dimensions) => { setSimulationDimensions(dimensions); setView('capacidad'); }} />}
+      {view === 'trazabilidad' && <LocationTraceability inventory={inventory} inventoryLoaded={loaded} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'abs' && <LocationAbsDistribution inventory={inventory} inventoryLoaded={loaded} skuRotation={skuRotation} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'planificacion' && <LocationPlanning inventory={inventory} inventoryLoaded={loaded} lastLoadedAt={lastLoadedAt} canCompareDimensions={canViewHistory} canViewCubing={canAccessRoute('/inbound/cubing')} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'escanear' && <LocationScanner onConsult={(location) => { setSearch(location); setView('consulta'); }} onUnit={canViewHistory ? (unit) => { setSearchParams({ unidad: unit }); setView('unidad'); } : undefined} />}
+      {view === 'catalogo-local' && <OfflineLocationCatalog />}
+      {(view === 'mapa-parcial' || view === 'senales') && <LocationInsights inventory={inventory} inventoryLoaded={loaded} lastLoadedAt={lastLoadedAt} mode={view === 'mapa-parcial' ? 'mapa' : 'senales'} onConsult={(location) => { setSearch(location); setView('consulta'); }} onCreateFinding={canViewHistory ? (signal) => { setFindingDraft(signal); setView('hallazgos'); } : undefined} />}
+      {view === 'matriz-rack' && <LocationRackGrid canManage={canViewHistory} inventory={inventory} inventoryLoaded={loaded} lastLoadedAt={lastLoadedAt} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'mapa-3d' && <SpatialMap inventory={inventory} inventoryLoaded={loaded} canManage={canViewHistory} onConsult={(location) => { setSearch(location); setView('consulta'); }} />}
+      {view === 'historial' && canViewHistory && <LocationHistory />}
+      {view === 'observaciones' && canViewHistory && <LocationObservations />}
+      {view === 'unidad' && canViewHistory && <LogisticUnitHistory initialCode={searchParams.get('unidad') || ''} />}
+      {view === 'borradores' && canViewHistory && <LocationDrafts />}
+      {view === 'sincronizacion' && canViewHistory && <LocationCommandQueue />}
+      {view === 'hallazgos' && canViewHistory && <LocationFindings initialSignal={findingDraft} onSignalConsumed={() => setFindingDraft(null)} />}
+    </div>;
+  }
+
   return (
     <div className="h-full flex flex-col bg-[#F9FAFB] overflow-hidden">
       {/* HERO — buscador central protagónico */}
@@ -539,6 +623,7 @@ const WmsLocations = () => {
           <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
             Inventario WMS y ubicaciones visuales de Put Away, siempre sincronizados
           </p>
+          <LocationNavigation view={view} onChange={(next) => { if (next === 'capacidad') setSimulationDimensions(null); setView(next); }} canViewHistory={canViewHistory} canAccessRoute={canAccessRoute} />
 
           {/* Barra de búsqueda con halo animado al enfocar */}
           <div className="relative mt-5 group">
@@ -552,7 +637,7 @@ const WmsLocations = () => {
                 ref={searchRef}
                 type="text"
                 autoFocus
-                placeholder="Buscar ubicación, SKU o descripción..."
+                placeholder="Buscar ubicación, SKU, descripción, serie o partida..."
                 className="flex-1 min-w-0 bg-transparent outline-none text-base sm:text-lg font-medium text-slate-900 placeholder:text-slate-300"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -646,7 +731,7 @@ const WmsLocations = () => {
               <Search size={40} className="text-slate-200 mb-4" />
               <h3 className="text-base font-bold text-slate-400 mb-1">Empieza a escribir</h3>
               <p className="text-xs text-slate-300">
-                Busca por ubicación, SKU o descripción para ver resultados
+                Busca por ubicación, SKU, descripción, serie o partida para ver resultados
               </p>
             </div>
           ) : loading && filteredGroups.length === 0 ? (
