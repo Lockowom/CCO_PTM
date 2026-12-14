@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import useBarcodeScanner from '../../hooks/useBarcodeScanner';
 import { normalizeBulkUpsertResult } from '../../lib/bulkUpsertResult';
+import { parseSkuImportLine, skuHeaderMapping, skuImportLines } from '../../lib/skuImport';
 
 // ── CONFIGURACIÓN DE TABS ──
 const IMPORT_TABS = [
@@ -728,7 +729,8 @@ const DataImport = () => {
       if (!text.trim()) return;
       setIsParsing(true);
 
-      const lines = text
+      const isSkuImport = ['matriz_codigos', 'sku_grupo'].includes(currentTab.id);
+      const lines = isSkuImport ? skuImportLines(text) : text
         .trim()
         .split('\n')
         .map((l) => l.trim())
@@ -741,8 +743,17 @@ const DataImport = () => {
       const firstLine = lines[0];
       const separator = firstLine.includes('\t') ? '\t' : firstLine.includes(';') ? ';' : ',';
 
-      const firstCells = firstLine.split(separator).map((c) => c.trim());
-      const isHeader = currentTab.columns.some((col) =>
+      let firstCells;
+      let skuMapping = null;
+      try {
+        firstCells = isSkuImport ? parseSkuImportLine(firstLine, separator) : firstLine.split(separator).map((c) => c.trim());
+        if (isSkuImport) skuMapping = skuHeaderMapping(firstCells, currentTab.columns);
+      } catch (error) {
+        toast.error(error.message);
+        setIsParsing(false);
+        return;
+      }
+      const isHeader = isSkuImport ? !!skuMapping : currentTab.columns.some((col) =>
         firstCells.some(
           (cell) =>
             cell.toLowerCase().replace(/[^a-z0-9]/g, '') ===
@@ -753,8 +764,10 @@ const DataImport = () => {
       );
       const dataLines = isHeader ? lines.slice(1) : lines;
 
-      const rowsAll = dataLines.map((line) => {
-        const cells = line.split(separator).map((c) => c.trim());
+      let rowsAll;
+      try {
+      rowsAll = dataLines.map((line) => {
+        const cells = isSkuImport ? parseSkuImportLine(line, separator) : line.split(separator).map((c) => c.trim());
         const row = {};
         let cellIdx = 0;
 
@@ -763,7 +776,7 @@ const DataImport = () => {
           if (activeTab === 'nv' && skipFirstColumn && col.key === 'fecha_emision') {
             value = null;
           } else {
-            value = cells[cellIdx] || '';
+            value = cells[skuMapping ? skuMapping[col.key] : cellIdx] || '';
             cellIdx++;
           }
 
@@ -822,6 +835,11 @@ const DataImport = () => {
         }
         return row;
       });
+      } catch (error) {
+        toast.error(error.message);
+        setIsParsing(false);
+        return;
+      }
 
       // Solo se conservan las filas que traen TODOS los campos obligatorios.
       // (Antes era .some(): bastaba UN obligatorio no vacío, así que una fila con
@@ -917,16 +935,31 @@ const DataImport = () => {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = ev.target.result;
+    try {
+      let text;
+      if (/\.xlsx?$/i.test(file.name)) {
+        if (!['matriz_codigos', 'sku_grupo'].includes(currentTab.id)) {
+          throw new Error('Para esta carga usa un archivo CSV o pega los datos desde Excel.');
+        }
+        const XLSX = await import('xlsx');
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        if (workbook.SheetNames.length !== 1) {
+          throw new Error('El archivo Excel debe contener una sola hoja.');
+        }
+        text = XLSX.utils.sheet_to_csv(workbook.Sheets[workbook.SheetNames[0]], { FS: '\t' });
+      } else {
+        text = await file.text();
+      }
       setRawText(text);
       parseData(text);
-    };
-    reader.readAsText(file);
+    } catch (error) {
+      toast.error(error?.message || 'No se pudo leer el archivo.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   // ── ESCANEO QR / CÓDIGO DE BARRAS ──
@@ -1503,11 +1536,11 @@ const DataImport = () => {
                         desde Excel o Google Sheets
                       </p>
                       <label className="flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-200 hover:border-blue-300 rounded-xl text-slate-500 font-bold text-xs cursor-pointer transition-all pointer-events-auto">
-                        <Upload size={14} /> Subir CSV
+                        <Upload size={14} /> {['matriz_codigos', 'sku_grupo'].includes(currentTab.id) ? 'Subir Excel o CSV' : 'Subir CSV'}
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept=".csv,.tsv,.txt"
+                          accept={['matriz_codigos', 'sku_grupo'].includes(currentTab.id) ? '.xlsx,.xls,.csv,.tsv,.txt' : '.csv,.tsv,.txt'}
                           onChange={handleFileUpload}
                           className="hidden"
                         />

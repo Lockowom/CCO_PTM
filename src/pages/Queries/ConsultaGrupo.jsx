@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Tags, Search, Loader2, Package } from 'lucide-react';
 import { supabase } from '../../supabase';
 
@@ -9,31 +9,52 @@ export default function ConsultaGrupo() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [buscado, setBuscado] = useState(false);
+  const [errorConsulta, setErrorConsulta] = useState('');
   const debRef = useRef(null);
+  const requestRef = useRef(0);
+
+  useEffect(() => () => {
+    clearTimeout(debRef.current);
+    requestRef.current++;
+  }, []);
 
   const buscar = useCallback(async (texto) => {
+    const request = ++requestRef.current;
     const t = (texto ?? '').trim();
     if (!t) {
       setRows([]);
       setBuscado(false);
+      setErrorConsulta('');
+      setLoading(false);
       return;
     }
     setLoading(true);
+    setErrorConsulta('');
     try {
       const { data, error } = await supabase.rpc('consultar_grupo', { p_q: t, p_limit: 30 });
       if (error) throw error;
-      setRows(Array.isArray(data) ? data : []);
+      if (request === requestRef.current) setRows(Array.isArray(data) ? data : []);
     } catch {
-      setRows([]);
+      if (request === requestRef.current) {
+        setRows([]);
+        setErrorConsulta('No fue posible consultar los grupos. Revisa tu conexión y vuelve a intentar.');
+      }
     } finally {
-      setLoading(false);
-      setBuscado(true);
+      if (request === requestRef.current) {
+        setLoading(false);
+        setBuscado(true);
+      }
     }
   }, []);
 
   const onChange = (e) => {
     const v = e.target.value;
+    requestRef.current++;
     setQ(v);
+    setRows([]);
+    setBuscado(false);
+    setErrorConsulta('');
+    setLoading(false);
     clearTimeout(debRef.current);
     debRef.current = setTimeout(() => buscar(v), 300);
   };
@@ -78,6 +99,12 @@ export default function ConsultaGrupo() {
       </div>
 
       <div className="max-w-2xl space-y-2">
+        {errorConsulta && (
+          <div role="alert" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-sm text-red-700">
+            {errorConsulta}{' '}
+            <button type="button" onClick={() => buscar(q)} className="font-bold underline">Reintentar</button>
+          </div>
+        )}
         {rows.map((r) => (
           <div
             key={r.codigo}
@@ -95,12 +122,12 @@ export default function ConsultaGrupo() {
             </span>
           </div>
         ))}
-        {buscado && !loading && rows.length === 0 && (
+        {buscado && !loading && !errorConsulta && rows.length === 0 && (
           <div className="bg-white rounded-2xl border border-slate-200 px-4 py-8 text-center text-sm text-slate-400">
             Sin resultados para “{q}”. ¿Ya subiste el archivo en Carga Masiva → Grupos de SKU?
           </div>
         )}
-        {!buscado && (
+        {!buscado && !errorConsulta && (
           <p className="text-[12px] text-slate-400 px-1">
             Los grupos se cargan/actualizan desde <b>Carga Masiva → Grupos de SKU</b> (Excel del
             ERP).
