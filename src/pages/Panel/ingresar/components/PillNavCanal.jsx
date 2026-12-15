@@ -78,7 +78,7 @@ const PillNavCanal = ({
 
       if (isActive) {
         pill.style.background = itemAccent;
-        pill.style.color = "#ffffff";
+        pill.style.color = item.textColor || "#ffffff";
         gsap.set(circle, { scale: 1.2, xPercent: -50 });
         if (label) gsap.set(label, { y: -(pill.offsetHeight + 8) });
         if (hover) gsap.set(hover, { y: 0, opacity: 1 });
@@ -123,6 +123,7 @@ const PillNavCanal = ({
             onMouseEnter={() => handleEnter(i)}
             onMouseLeave={() => handleLeave(i)}
             className={`pc-pill ${isActive ? "pc-active" : ""}`}
+            style={{ "--pc-hover-text": item.textColor || "#fff" }}
             aria-pressed={isActive}
             ref={(el) => { pillRefs.current[i] = el; }}
           >

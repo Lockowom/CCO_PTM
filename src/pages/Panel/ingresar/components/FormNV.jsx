@@ -157,23 +157,23 @@ export default function FormNV({
       hint: 'Flujo estándar para notas de venta institucionales de PTM.',
       tone: 'from-orange-500/10 to-amber-500/10 border-orange-200',
       badge: 'Operación base',
-      color: '#ea580c'
+      color: canalColor
     },
     orange: {
       eyebrow: 'Canal asociado',
       title: 'Orange',
       hint: 'Mantiene lookup y registro dedicado para el canal Orange.',
-      tone: 'from-amber-500/10 to-yellow-500/10 border-amber-200',
+      tone: 'from-orange-200/40 to-amber-100/40 border-orange-200',
       badge: 'Canal externo',
-      color: '#f59e0b'
+      color: canalColor
     },
     farmapack: {
       eyebrow: 'Canal asociado',
       title: 'Farmapack',
       hint: 'Pensado para seguimiento limpio de notas Farmapack sin mezclar numeración.',
-      tone: 'from-emerald-500/10 to-teal-500/10 border-emerald-200',
+      tone: 'from-blue-500/10 to-indigo-500/10 border-blue-200',
       badge: 'Canal externo',
-      color: '#0f766e'
+      color: canalColor
     },
     varios: {
       eyebrow: 'Canal flexible',
@@ -407,7 +407,7 @@ export default function FormNV({
                 className="rounded-full border bg-white/80 px-3 py-1 text-[11px] font-bold"
                 style={{
                   borderColor: `${canalMeta.color}33`,
-                  color: canalMeta.color
+                      color: canal === 'orange' ? '#78350f' : canalMeta.color
                 }}
               >
                 {canalMeta.badge}

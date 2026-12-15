@@ -69,7 +69,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  color: #fff;
+  color: var(--pc-hover-text, #fff);
   z-index: 3;
   display: inline-flex;
   align-items: center;

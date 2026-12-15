@@ -54,6 +54,7 @@ import { exportToExcel } from '../../../lib/exportExcel';
 import FormNV from '../ingresar/components/FormNV';
 import FacturaClpInput from '../ingresar/components/FacturaClpInput';
 import OrangeAsociada from '../ingresar/components/OrangeAsociada';
+import CanalBadge from '../ingresar/components/CanalBadge';
 import EntregaIncompletaModal from '../ingresar/components/EntregaIncompletaModal';
 import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
@@ -535,9 +536,7 @@ function DetalleDrawer({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[16px] font-bold text-gray-900">NV {item.nv}</span>
-              <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
-                {item.canal}
-              </span>
+              <CanalBadge canal={item.canal} />
               {String(item.canal).toLowerCase() === 'varios' && (
                 <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{data?.varios_tipo || item.variosTipo || 'Sin especificar'}</span>
               )}
@@ -1266,9 +1265,7 @@ const NvRow = memo(function NvRow({ i, onOpen }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="text-[14px] font-semibold text-gray-900">NV {i.nv}</span>
-          <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
-            {i.canal}
-          </span>
+          <CanalBadge canal={i.canal} />
           {String(i.canal).toLowerCase() === 'varios' && <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{i.variosTipo || 'Sin especificar'}</span>}
           {i.urgente && <span className="text-[11px]">🚨</span>}
         </span>

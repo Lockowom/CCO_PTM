@@ -204,8 +204,8 @@ async function runPanelMutation(
 // ── Constantes / tipos compartidos ──────────────────────────────────────────
 export const CANALES = [
   { value: 'ptm', label: 'PTM', color: '#ea580c' },
-  { value: 'orange', label: 'Orange', color: '#f59e0b' },
-  { value: 'farmapack', label: 'Farmapack', color: '#0f766e' },
+  { value: 'orange', label: 'Orange', color: '#ffbd80', textColor: '#4a2100' },
+  { value: 'farmapack', label: 'Farmapack', color: '#315b96' },
   { value: 'varios', label: 'Varios', color: '#4f46e5' }
 ];
 export const VARIOS_TIPOS = ['N.V ANTICIPADA', 'DEMO', 'REGALO', 'BOLETA', 'GUÍA SALIDA'];
