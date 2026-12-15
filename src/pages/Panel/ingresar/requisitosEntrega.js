@@ -17,7 +17,7 @@ export function requisitosEntrega(values = {}) {
   const missing = [];
   if (!present(values.valorFactura) || !/^-?\d+(?:\.\d+)?$/.test(String(values.valorFactura).trim()) || !Number.isFinite(Number(values.valorFactura))) missing.push('Valor factura');
   const bultos = Number(values.bultos);
-  if (!present(values.bultos) || !/^\d+$/.test(String(values.bultos).trim()) || !Number.isSafeInteger(bultos) || bultos <= 0) missing.push('Bultos (número entero positivo)');
+  if (!present(values.bultos) || !/^\d+$/.test(String(values.bultos).trim()) || !Number.isSafeInteger(bultos) || bultos <= 0) missing.push('Cantidad de bultos');
   if (!fechaValida(values.fechaFacturacion)) missing.push('Fecha de facturación válida');
   if (!fechaValida(values.fechaDespacho)) missing.push('Fecha de despacho válida');
   if (!/\d/.test(String(values.factura ?? '')) && !/\d/.test(String(values.guia ?? ''))) missing.push('Número de factura o guía');

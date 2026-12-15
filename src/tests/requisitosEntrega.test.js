@@ -34,6 +34,6 @@ describe('Requisitos para Entregado', () => {
     const result = preflightGuardar(state, { autoFill: { cliente: 'Cliente' } });
     const problem = result.problems.find((item) => item.code === 'ENTREGA_DATOS_REQUERIDOS');
     expect(result.ok).toBe(false);
-    expect(problem.faltantes).toEqual(['Valor factura', 'Bultos (número entero positivo)', 'Número de factura o guía']);
+    expect(problem.faltantes).toEqual(['Valor factura', 'Cantidad de bultos', 'Número de factura o guía']);
   });
 });
