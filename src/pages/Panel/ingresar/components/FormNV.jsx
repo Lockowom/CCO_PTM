@@ -11,6 +11,7 @@ import {
   Truck
 } from 'lucide-react';
 import { useFormNVStore } from '../store/useFormNVStore';
+import FacturaClpInput from './FacturaClpInput';
 import {
   ESTADOS,
   SHIPPING_SUBESTADOS,
@@ -299,9 +300,10 @@ export default function FormNV({
                           mode: 'idle',
                           lookupResult: null,
                           submitResult: null,
+                          valorFacturaInvalido: false,
                           errors: []
                         });
-                      else patch({ nv: v });
+                      else patch({ nv: v, valorFacturaInvalido: false });
                     }}
                     onKeyDown={(e) => e.key === 'Enter' && onLookup()}
                     placeholder="Ej: 97125"
@@ -951,20 +953,8 @@ export default function FormNV({
               </div>
               <div>
                 <label className="field-label">Valor Factura</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">
-                    $
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={valorFactura}
-                    onChange={(e) =>
-                      patch({ valorFactura: e.target.value.replace(/[^0-9.]/g, '') })
-                    }
-                    className="field-input pl-7"
-                  />
-                </div>
+                <FacturaClpInput key={nv} value={valorFactura} onChange={(value) => patch({ valorFactura: value })}
+                  onValidityChange={(valid) => patch({ valorFacturaInvalido: !valid })} />
               </div>
               <div>
                 <label className="field-label">N° de Envío</label>

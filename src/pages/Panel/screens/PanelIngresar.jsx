@@ -52,6 +52,7 @@ import { estadosDisponibles, siguienteEstadoPermitido } from '../ingresar/estado
 import { fetchVendedores } from '../config/configService';
 import { exportToExcel } from '../../../lib/exportExcel';
 import FormNV from '../ingresar/components/FormNV';
+import FacturaClpInput from '../ingresar/components/FacturaClpInput';
 import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
@@ -202,6 +203,7 @@ function DetalleDrawer({
   const [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState({}); // valores editados
   const [saving, setSaving] = useState(false);
+  const [facturaInvalida, setFacturaInvalida] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [delConfirm, setDelConfirm] = useState(false);
   const [result, setResult] = useState(null);
@@ -336,6 +338,7 @@ function DetalleDrawer({
     observaciones_incidencia: 'observacionesIncidencia'
   };
   const onGuardar = async () => {
+    if (facturaInvalida) return;
     setSaving(true);
     setResult(null);
     const payload = { id: item.id };
@@ -1078,23 +1081,7 @@ function DetalleDrawer({
                       </div>
                       <div>
                         <label className="field-label">Valor Factura</label>
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">
-                            $
-                          </span>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={detailVal('valor_factura')}
-                            onChange={(e) =>
-                              setDetailField(
-                                'valor_factura',
-                                e.target.value.replace(/[^0-9.]/g, '')
-                              )
-                            }
-                            className="field-input pl-7"
-                          />
-                        </div>
+                        <FacturaClpInput value={detailVal('valor_factura')} onChange={(value) => setDetailField('valor_factura', value)} onValidityChange={(valid) => setFacturaInvalida(!valid)} />
                       </div>
                     </div>
                   </section>
@@ -1196,7 +1183,7 @@ function DetalleDrawer({
             {puedeEscribir && !isLocked && Object.keys(dirty).length > 0 && (
               <button
                 onClick={onGuardar}
-                disabled={saving}
+                disabled={saving || facturaInvalida}
                 className="w-full py-3 rounded-xl text-white text-sm font-semibold active:scale-[0.98] transition-transform disabled:opacity-60"
                 style={{ background: ACCENT }}
               >
@@ -1395,7 +1382,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
         toast.warning('No hay operaciones para exportar.');
         return;
       }
-      exportToExcel({ filename: 'Operaciones_NV', sheets: [{ name: 'Notas de Venta', rows }] });
+      await exportToExcel({ filename: 'Operaciones_NV', sheets: [{ name: 'Notas de Venta', rows, columnFormats: { 'VALOR FACTURA': '"$" #,##0.##' } }] });
       toast.success(`Exportadas ${rows.length} N.V. a Excel`);
     } catch (e) {
       toast.error('No se pudo exportar: ' + (e?.message || 'error'));
@@ -2027,7 +2014,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
 
   const handleSubmit = async () => {
     const st = useFormNVStore.getState();
-    if (st.mode === 'idle') return;
+    if (st.mode === 'idle' || st.valorFacturaInvalido) return;
 
     // PR-016 · Preflight centralizado (módulo puro + testeable). Extrae todas
     // las validaciones que vivían inline aquí: estado, pausa Shipping, IAM,
@@ -2291,6 +2278,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
                 onClick={handleSubmit}
                 disabled={
                   s.submitting ||
+                  s.valorFacturaInvalido ||
                   currentLocked ||
                   (s.mode === 'update' &&
                     editAccess?.permitida === false &&

@@ -6,6 +6,7 @@
 // 100% puras y testeables (sin I/O).
 
 import { ESTADOS_SELECCIONABLES } from './estados';
+import { facturaClpExcelValue } from './clp';
 
 // Normaliza la N.V. igual que la BD (trigger): quita espacios y sufijo ".0".
 export const normNV = (v) => {
@@ -78,7 +79,10 @@ export function sanitizePayload(raw = {}) {
 
   // Números: bultos y valor factura → Number/null ('' → null).
   if ('bultos' in p) p.bultos = normNumber(p.bultos);
-  if ('valorFactura' in p) p.valorFactura = normNumber(p.valorFactura);
+  if ('valorFactura' in p) {
+    const value = facturaClpExcelValue(p.valorFactura);
+    p.valorFactura = value === '' ? null : typeof value === 'number' ? value : null;
+  }
 
   // Booleano estricto.
   if ('urgente' in p) p.urgente = p.urgente === true || p.urgente === 'true';

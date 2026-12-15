@@ -8,6 +8,7 @@ import { supabase } from '../../../supabase';
 import { Logger } from '../../../lib/logger';
 import { withTimeout } from '../../../lib/supabaseQuery';
 import { versionDePayload, esConflicto, resultadoConflicto } from './optimisticVersion';
+import { facturaClpExcelValue } from './clp';
 
 const OPERACIONES_READ_VIEW = 'tms_operaciones_vigentes';
 const OPERACIONES_BASE_TABLE = 'tms_operaciones';
@@ -1091,6 +1092,7 @@ export async function exportarOperaciones() {
           else if (DATE_COLS.has(k))
             v = fmtFecha(v); // dd/mm/aaaa
           else if (TS_COLS.has(k)) v = fmtTs(v); // dd/mm/aaaa hh:mm
+          if (k === 'valor_factura') v = facturaClpExcelValue(v);
           o[h] = v; // números ($ , bultos, días) quedan numéricos
         });
         const canal = canalDe(r);

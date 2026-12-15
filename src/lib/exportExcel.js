@@ -15,6 +15,19 @@ export async function exportToExcel({ filename, sheets }) {
 
   (sheets || []).forEach((sheet, idx) => {
     const ws = XLSX.utils.json_to_sheet(sheet.rows || []);
+    const formats = sheet.columnFormats || {};
+    const range = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : null;
+    if (range) {
+      for (let column = range.s.c; column <= range.e.c; column++) {
+        const header = ws[XLSX.utils.encode_cell({ r: range.s.r, c: column })]?.v;
+        const format = formats[header];
+        if (!format) continue;
+        for (let row = range.s.r + 1; row <= range.e.r; row++) {
+          const cell = ws[XLSX.utils.encode_cell({ r: row, c: column })];
+          if (cell?.t === 'n') cell.z = format;
+        }
+      }
+    }
     // Nombre de hoja: máx 31 chars, sin caracteres inválidos de Excel.
     const safeName = (sheet.name || `Hoja${idx + 1}`).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
     XLSX.utils.book_append_sheet(wb, ws, safeName);
