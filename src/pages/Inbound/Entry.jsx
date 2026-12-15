@@ -19,11 +19,13 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { toast } from 'sonner';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
+import ConfirmarUbicaciones from './ConfirmarUbicaciones';
 
 const Entry = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [queue, setQueue] = useState([]);
+  const [confirmingSave, setConfirmingSave] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [loadingDesc, setLoadingDesc] = useState(false);
   const [error, setError] = useState(null);
@@ -433,13 +435,8 @@ const Entry = () => {
   });
 
   const handleSync = async () => {
+    setConfirmingSave(false);
     if (queue.length === 0) return;
-    if (
-      !window.confirm(
-        `¿Guardar ${queue.length} ubicaciones visuales? El inventario no se modificará.`
-      )
-    )
-      return;
 
     // Si estamos offline, encolar directamente sin intentar Supabase
     if (!navigator.onLine) {
@@ -979,7 +976,8 @@ const Entry = () => {
 
               <div className="border-t border-slate-200 bg-white p-5 sm:p-6">
                 <button
-                  onClick={handleSync}
+                  type="button"
+                  onClick={() => setConfirmingSave(true)}
                   disabled={queue.length === 0 || syncMutation.isPending}
                   className="flex w-full items-center justify-center gap-3 rounded-2xl px-4 py-4 text-lg font-black text-white transition-all disabled:cursor-not-allowed disabled:opacity-50 shadow-[0_22px_40px_-24px_rgba(13,27,42,0.85)]"
                   style={{
@@ -1006,6 +1004,9 @@ const Entry = () => {
           </div>
         </div>
       </div>
+      {confirmingSave && (
+        <ConfirmarUbicaciones count={queue.length} onCancel={() => setConfirmingSave(false)} onConfirm={handleSync} />
+      )}
     </div>
   );
 };
