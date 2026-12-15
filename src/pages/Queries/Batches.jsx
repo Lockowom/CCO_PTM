@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import gsap from 'gsap';
 import StockFreshness from '../../components/StockFreshness';
 import { STOCK_TABLES } from '../../hooks/useStockFreshness';
+import { getBatchStockStates } from './batchesStockStates';
 
 // Componente para resaltar el texto buscado
 const HighlightText = ({ text, highlight }) => {
@@ -39,6 +40,30 @@ const HighlightText = ({ text, highlight }) => {
         )
       )}
     </span>
+  );
+};
+
+const StockStateBadges = ({ row }) => {
+  const styles = {
+    disponible: 'bg-emerald-50 border-emerald-500 text-emerald-700',
+    reserva: 'bg-amber-50 border-amber-400 text-amber-700',
+    transitoria: 'bg-blue-50 border-blue-400 text-blue-700',
+    consignacion: 'bg-purple-50 border-purple-400 text-purple-700',
+    empty: 'bg-rose-50 border-rose-200 text-rose-400',
+    unknown: 'bg-slate-50 border-slate-300 text-slate-600'
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {getBatchStockStates(row).map(({ key, label, value }) => (
+        <div key={key} className={`flex items-center gap-3 px-4 py-2 rounded-2xl border-2 ${styles[key]}`}>
+          {key === 'disponible' ? <ShieldCheck size={20} /> : key === 'empty' ? <X size={20} /> : <Clock size={20} />}
+          <div className="flex flex-col">
+            <span className="text-[9px] font-black uppercase tracking-widest leading-none mb-1">{label}</span>
+            {value !== null && <span className="text-2xl font-black tracking-tighter leading-none">{value}</span>}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 };
 
@@ -231,44 +256,14 @@ const Batches = () => {
         header: 'Estado Crítico',
         accessor: 'disponible',
         render: (r) => {
-          const disp = Number(r.disponible) || 0;
-          const total = Number(r.stock_total) || 0;
-          const transito = Number(r.transitoria) || 0;
-          const isAvailable = disp > 0;
-          // Un lote con disponible 0 pero con stock en tránsito/reserva NO está
-          // "sin stock": está EN TRÁNSITO. Solo es rojo si el total también es 0.
-          const enTransito = !isAvailable && total > 0;
           const hasExpiry = r.fecha_vencimiento;
           const isExpired = hasExpiry && new Date(r.fecha_vencimiento) < new Date();
-          const estilo = isAvailable
-            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-            : enTransito
-              ? 'bg-amber-50 border-amber-400 text-amber-700'
-              : 'bg-rose-50 border-rose-200 text-rose-400';
           // Chip de lote, visible en móvil (donde la columna Partida/Lote se corta):
           // diferencia las filas del mismo SKU y evita que parezcan duplicados.
           const lote = String(r.partida || '').trim();
           return (
             <div className="flex flex-col gap-2 min-w-[160px]">
-              <div
-                className={`flex items-center gap-3 px-4 py-2 rounded-2xl border-2 transition-all ${estilo}`}
-              >
-                {isAvailable ? (
-                  <ShieldCheck size={20} className="animate-pulse" />
-                ) : enTransito ? (
-                  <Clock size={20} />
-                ) : (
-                  <X size={20} />
-                )}
-                <div className="flex flex-col">
-                  <span className="text-[9px] font-black uppercase tracking-widest leading-none mb-1">
-                    {isAvailable ? 'Disponible' : enTransito ? 'En Tránsito' : 'Sin Stock'}
-                  </span>
-                  <span className="text-2xl font-black tracking-tighter leading-none">
-                    {isAvailable ? disp : enTransito ? total : 0}
-                  </span>
-                </div>
-              </div>
+              <StockStateBadges row={r} />
               <div className="flex items-center gap-1.5">
                 <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
                   Lote
@@ -277,11 +272,6 @@ const Batches = () => {
                   {lote || 'Sin lote'}
                 </span>
               </div>
-              {enTransito && transito > 0 && (
-                <span className="text-[9px] font-bold text-amber-600 uppercase tracking-wider">
-                  ↳ {transito} en tránsito
-                </span>
-              )}
               {hasExpiry && (
                 <div
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider ${isExpired ? 'bg-red-600 text-white border-red-700 animate-bounce' : 'bg-slate-900 text-white border-slate-800'}`}
@@ -358,38 +348,7 @@ const Batches = () => {
       {
         header: 'Estado Crítico',
         accessor: 'disponible',
-        render: (r) => {
-          const disp = Number(r.disponible) || 0;
-          const total = Number(r.stock_total) || 0;
-          const isAvailable = disp > 0;
-          const enTransito = !isAvailable && total > 0;
-          const estilo = isAvailable
-            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-            : enTransito
-              ? 'bg-amber-50 border-amber-400 text-amber-700'
-              : 'bg-rose-50 border-rose-200 text-rose-400';
-          return (
-            <div
-              className={`flex items-center gap-3 px-4 py-2 rounded-2xl border-2 transition-all ${estilo}`}
-            >
-              {isAvailable ? (
-                <ShieldCheck size={20} className="animate-pulse" />
-              ) : enTransito ? (
-                <Clock size={20} />
-              ) : (
-                <X size={20} />
-              )}
-              <div className="flex flex-col">
-                <span className="text-[9px] font-black uppercase tracking-widest leading-none mb-1">
-                  {isAvailable ? 'Disponible' : enTransito ? 'En Tránsito' : 'No Disponible'}
-                </span>
-                <span className="text-2xl font-black tracking-tighter leading-none">
-                  {isAvailable ? disp : enTransito ? total : 0}
-                </span>
-              </div>
-            </div>
-          );
-        }
+        render: (r) => <StockStateBadges row={r} />
       },
       {
         header: 'Producto',
