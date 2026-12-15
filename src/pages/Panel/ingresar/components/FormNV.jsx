@@ -13,6 +13,7 @@ import {
 import { useFormNVStore } from '../store/useFormNVStore';
 import { problemaEntrega } from '../requisitosEntrega';
 import FacturaClpInput from './FacturaClpInput';
+import OrangeAsociada from './OrangeAsociada';
 import {
   ESTADOS,
   SHIPPING_SUBESTADOS,
@@ -386,6 +387,9 @@ export default function FormNV({
                       </div>
                     );
                   })()}
+                  {canal === 'ptm' && lookupResult.found && lookupResult.data?.nv_orange && (
+                    <div className="mt-3"><OrangeAsociada numero={lookupResult.data.nv_orange} /></div>
+                  )}
                 </div>
               </div>
             )}

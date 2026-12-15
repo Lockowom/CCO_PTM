@@ -53,6 +53,7 @@ import { fetchVendedores } from '../config/configService';
 import { exportToExcel } from '../../../lib/exportExcel';
 import FormNV from '../ingresar/components/FormNV';
 import FacturaClpInput from '../ingresar/components/FacturaClpInput';
+import OrangeAsociada from '../ingresar/components/OrangeAsociada';
 import EntregaIncompletaModal from '../ingresar/components/EntregaIncompletaModal';
 import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
@@ -228,6 +229,7 @@ function DetalleDrawer({
       id: item?.id ?? null,
       canal: item?.canal || '',
       nv: item?.nv || '',
+      nv_orange: item?.nvOrangeAsociada || '',
       cliente: item?.cliente || '',
       vendedor: item?.vendedor || '',
       ccosto: '',
@@ -547,6 +549,7 @@ function DetalleDrawer({
               />
               <span className="text-[12px] text-gray-500">{item.estado}</span>
             </div>
+            {item.canal === 'ptm' && <div className="mt-2"><OrangeAsociada numero={data?.nv_orange || item.nvOrangeAsociada} /></div>}
           </div>
           <button
             onClick={onClose}
@@ -1274,6 +1277,7 @@ const NvRow = memo(function NvRow({ i, onOpen }) {
           {i.vendedor ? ` · ${i.vendedor}` : ''}
         </span>
         <span className="block text-[11px] text-gray-500 mt-0.5">Tipo de N.V.: {i.tipoNv || 'Sin clasificar'}</span>
+        {i.canal === 'ptm' && i.nvOrangeAsociada && <span className="block mt-1"><OrangeAsociada numero={i.nvOrangeAsociada} /></span>}
         {(i.guia || i.factura) && (
           <span className="block text-[11px] text-gray-400 truncate mt-0.5">
             {i.guia ? `Guía: ${i.guia}` : ''}

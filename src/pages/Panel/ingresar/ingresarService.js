@@ -285,7 +285,7 @@ const LISTA_COLS =
   'id,nv_ptm,nv_orange,nv_farmapack,varios,varios_tipo,cliente,vendedor,estado,tipo_nv,transportista,fecha_compromiso,guia,factura,fecha_aprobacion,fecha_aprobacion_real,urgente,fecha_estado,reabierta,motivo_reapertura,shipping_subestado,shipping_pausa_desde,shipping_pausa_motivo,shipping_pausa_elegible_sla';
 
 // Mapea una fila de tms_operaciones al item que consume la lista/drawer de Buscar.
-function mapOperacionRow(r) {
+export function mapOperacionRow(r) {
   const canal = canalDe(r);
   const nv = nvDe(r);
   return {
@@ -293,6 +293,7 @@ function mapOperacionRow(r) {
     key: `${canal}:${nv}`,
     canal,
     nv,
+    nvOrangeAsociada: r.nv_ptm && r.nv_orange ? String(r.nv_orange) : '',
     cliente: r.cliente || '',
     vendedor: r.vendedor || '',
     estado: r.estado || '',
@@ -327,6 +328,7 @@ function splitSearchTerms(term) {
 
 function buildOperacionSearchMeta(item) {
   const nv = normNV(item?.nv || '');
+  const nvOrangeAsociada = normNV(item?.nvOrangeAsociada || '');
   const guia = normText(item?.guia || '');
   const factura = normText(item?.factura || '');
   const cliente = normWords(item?.cliente || '');
@@ -334,11 +336,11 @@ function buildOperacionSearchMeta(item) {
   const transportista = normWords(item?.transportista || '');
   const canal = normText(item?.canal || '');
   const estado = normText(item?.estado || '');
-  const searchable = [nv, guia, factura, cliente, vendedor, transportista, canal, estado]
+  const searchable = [nv, nvOrangeAsociada, guia, factura, cliente, vendedor, transportista, canal, estado]
     .filter(Boolean)
     .join(' ');
   const words = new Set(searchable.split(' ').filter(Boolean));
-  return { nv, guia, factura, cliente, vendedor, transportista, canal, estado, searchable, words };
+  return { nv, nvOrangeAsociada, guia, factura, cliente, vendedor, transportista, canal, estado, searchable, words };
 }
 
 function scoreOperacionSearch(item, rawTerm) {
@@ -355,6 +357,11 @@ function scoreOperacionSearch(item, rawTerm) {
     if (meta.nv === nvTerm) score += 20000;
     else if (meta.nv.startsWith(nvTerm)) score += 12000;
     else if (meta.nv.includes(nvTerm)) score += 8000;
+  }
+  if (meta.nvOrangeAsociada && nvTerm) {
+    if (meta.nvOrangeAsociada === nvTerm) score += 20000;
+    else if (meta.nvOrangeAsociada.startsWith(nvTerm)) score += 12000;
+    else if (meta.nvOrangeAsociada.includes(nvTerm)) score += 8000;
   }
   if (meta.guia && textTerm) {
     if (meta.guia === textTerm) score += 15000;
