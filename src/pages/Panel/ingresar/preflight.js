@@ -7,6 +7,7 @@
 //
 // 100% puro y testeable: el screen solo adapta el contexto del store a estos
 // argumentos.
+import { problemaEntrega } from './requisitosEntrega';
 
 // ── Reglas individuales ────────────────────────────────────────────────────
 
@@ -125,6 +126,7 @@ export function preflightGuardar(st, ctx = {}) {
     () => pausaShippingBloqueaAvance(st, ctx.originalShippingSubestado, ctx.estadoOriginal),
     () => requiereAccesoIAM(st, ctx),
     () => entregadaBloquea(st),
+    () => problemaEntrega(st),
     () => requiereAsociacionOrange(st),
     () => calidadDatos(st, ctx)
   ];

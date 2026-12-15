@@ -53,6 +53,7 @@ import { fetchVendedores } from '../config/configService';
 import { exportToExcel } from '../../../lib/exportExcel';
 import FormNV from '../ingresar/components/FormNV';
 import FacturaClpInput from '../ingresar/components/FacturaClpInput';
+import EntregaIncompletaModal from '../ingresar/components/EntregaIncompletaModal';
 import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
@@ -60,6 +61,7 @@ import Consolidados from '../ingresar/components/Consolidados';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
 import { preflightGuardar, primerProblema } from '../ingresar/preflight';
 import { sanitizePayload, normNV as normNVLocal, diffNvConflict } from '../ingresar/dataQuality';
+import { faltantesEntregaServidor, problemaEntrega } from '../ingresar/requisitosEntrega';
 import { versionDeRow } from '../ingresar/optimisticVersion';
 import { filtrarTipoNv, resumirTiposNv } from '../tv/tvTipos';
 import '../ingresar/components/PillNavCanal.css';
@@ -204,6 +206,7 @@ function DetalleDrawer({
   const [edit, setEdit] = useState({}); // valores editados
   const [saving, setSaving] = useState(false);
   const [facturaInvalida, setFacturaInvalida] = useState(false);
+  const [faltantesEntrega, setFaltantesEntrega] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [delConfirm, setDelConfirm] = useState(false);
   const [result, setResult] = useState(null);
@@ -301,6 +304,11 @@ function DetalleDrawer({
   }, [cargarSolicitudes]);
 
   const detailVal = (field) => (field in edit ? edit[field] : (data?.[field] ?? '' ?? ''));
+  const entregaDetalle = () => problemaEntrega({
+    estado: detailVal('estado'), valorFactura: detailVal('valor_factura'), bultos: detailVal('bultos'),
+    factura: detailVal('factura'), guia: detailVal('guia'),
+    fechaFacturacion: detailVal('fecha_facturacion'), fechaDespacho: detailVal('fecha_despacho')
+  });
   const setDetailField = (field, value) => {
     setEdit((p) => {
       const next = { ...p, [field]: value };
@@ -339,6 +347,8 @@ function DetalleDrawer({
   };
   const onGuardar = async () => {
     if (facturaInvalida) return;
+    const entrega = entregaDetalle();
+    if (entrega) { setFaltantesEntrega(entrega.faltantes); return; }
     setSaving(true);
     setResult(null);
     const payload = { id: item.id };
@@ -347,6 +357,8 @@ function DetalleDrawer({
     });
     const res = await guardar(payload);
     setSaving(false);
+    const serverMissing = !res.ok && faltantesEntregaServidor(res.message || res.error);
+    if (serverMissing) { setFaltantesEntrega(serverMissing); return; }
     if (res.ok) {
       setResult({ success: true, message: 'Cambios guardados' });
       onSaved?.({
@@ -510,6 +522,7 @@ function DetalleDrawer({
 
   return createPortal(
     <div className="panel-portal fixed inset-0 z-[120] flex justify-end" onClick={onClose}>
+      {faltantesEntrega && <div onClick={(event) => event.stopPropagation()}><EntregaIncompletaModal faltantes={faltantesEntrega} onClose={() => setFaltantesEntrega(null)} /></div>}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div
         onClick={(e) => e.stopPropagation()}
@@ -782,6 +795,7 @@ function DetalleDrawer({
                         onSelect={(c) => setDetailField('estado', c)}
                       />
                     </div>
+                    {entregaDetalle() && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-800">{entregaDetalle().message}</div>}
                     <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
                       {data?.shipping_subestado
                         ? 'Esta N.V. está pausada en Shipping. Reactívala antes de avanzar.'
@@ -1074,6 +1088,8 @@ function DetalleDrawer({
                         <label className="field-label">Bultos</label>
                         <input
                           type="number"
+                          min="1"
+                          step="1"
                           value={detailVal('bultos')}
                           onChange={(e) => setDetailField('bultos', e.target.value)}
                           className="field-input"
@@ -1737,6 +1753,7 @@ function OperacionExistenteModal({
 // ── Pestaña Ingresar (FormNV + store, port fiel del original) ────────────────
 function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
   const s = useFormNVStore();
+  const [faltantesEntrega, setFaltantesEntrega] = useState(null);
   const [opts, setOpts] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [vendedores, setVendedores] = useState([]);
@@ -2028,6 +2045,10 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
     });
     if (!preflight.ok) {
       const prob = primerProblema(preflight);
+      if (prob.code === 'ENTREGA_DATOS_REQUERIDOS') {
+        setFaltantesEntrega(prob.faltantes);
+        return;
+      }
       st.patch({ submitResult: { success: false, message: prob.message } });
       if (prob.code === 'IAM_DENEGADO') {
         setToastMsg({ type: 'error', message: prob.message });
@@ -2098,6 +2119,8 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
     };
     const res = await guardar(payload);
     useFormNVStore.getState().patch({ submitting: false });
+    const serverMissing = !res.ok && faltantesEntregaServidor(res.message || res.error);
+    if (serverMissing) { setFaltantesEntrega(serverMissing); return; }
 
     // PR-016 · Fase D (version obligatoria): la RPC exige la versión actual.
     // Se recarga el lookup (que trae row_version) y se avisa sin cerrar modal.
@@ -2194,6 +2217,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
 
   return (
     <div className="pb-24">
+      {faltantesEntrega && <EntregaIncompletaModal faltantes={faltantesEntrega} onClose={() => setFaltantesEntrega(null)} />}
       <FormNV
         options={opts}
         transportistasOpts={opts?.transportistas || []}

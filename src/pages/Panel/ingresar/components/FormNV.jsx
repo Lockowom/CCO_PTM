@@ -11,6 +11,7 @@ import {
   Truck
 } from 'lucide-react';
 import { useFormNVStore } from '../store/useFormNVStore';
+import { problemaEntrega } from '../requisitosEntrega';
 import FacturaClpInput from './FacturaClpInput';
 import {
   ESTADOS,
@@ -90,6 +91,7 @@ export default function FormNV({
     clearAutoFilled,
     recalcCompromiso
   } = s;
+  const entregaPendiente = problemaEntrega(s);
 
   // Auto-rellenar fechas según el estado elegido. Shipping estampa facturación;
   // los estados de despacho estampan despacho + facturación. La pertenencia se
@@ -696,6 +698,7 @@ export default function FormNV({
                 onSelect={(value) => patch({ estado: value })}
               />
             </div>
+            {entregaPendiente && <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">{entregaPendiente.message}</div>}
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
               {mode === 'create'
                 ? 'Toda N.V. nueva comienza en En Proceso.'
@@ -946,6 +949,8 @@ export default function FormNV({
                 <input
                   type="number"
                   inputMode="numeric"
+                  min="1"
+                  step="1"
                   value={bultos}
                   onChange={(e) => patch({ bultos: e.target.value })}
                   className="field-input"
