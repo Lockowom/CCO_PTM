@@ -77,7 +77,7 @@ export const ROUTE_PERMISSIONS = {
   ],
   // Indicadores privados de inventario. La UI limita al propietario y la BD
   // aplica RLS; este permiso mantiene la ruta declarada en el guard central.
-  '/inventory/indicadores': ['view_inventory_indicators'],
+  '/inventory/indicadores': ['view_inventory_indicators', 'manage_roles'],
   // AnÃ¡lisis de CÃ³digos (port del Excel de actualizaciÃ³n P/S). Mismos permisos
   // de bodega/stock; la RPC re-verifica server-side (mig 067).
   '/inventory/analisis': [
