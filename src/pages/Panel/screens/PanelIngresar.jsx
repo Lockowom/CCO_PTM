@@ -60,6 +60,8 @@ import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
 import Consolidados from '../ingresar/components/Consolidados';
+import InformeDiarioNV from '../ingresar/components/InformeDiarioNV';
+import { puedeVerInformeDiario } from '../ingresar/dailyReport';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
 import { preflightGuardar, primerProblema } from '../ingresar/preflight';
 import { sanitizePayload, normNV as normNVLocal, diffNvConflict } from '../ingresar/dataQuality';
@@ -2357,6 +2359,7 @@ export default function PanelIngresar() {
   const puedeAprobarReapertura =
     hasPermission('approve_panel_reopen_nv') || hasPermission('manage_roles');
   const puedeEliminar = hasFunctionAccess('panel.nv.entry.delete', puedeEliminarNV(user));
+  const puedeVerInforme = puedeVerInformeDiario(user);
   const [tab, setTab] = useState('buscar');
   const TABS = [
     {
@@ -2373,6 +2376,13 @@ export default function PanelIngresar() {
       icon: Sparkles,
       accent: ACCENT
     },
+    ...(puedeVerInforme ? [{
+      v: 'informe',
+      label: 'Informe diario',
+      hint: 'Estados y vencimientos',
+      icon: FileSpreadsheet,
+      accent: '#0f766e'
+    }] : []),
     ...(puedeEscribir
       ? [
           {
@@ -2397,7 +2407,7 @@ export default function PanelIngresar() {
             Selecciona el flujo que quieres trabajar dentro del panel.
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-[1.35rem] bg-slate-50/75 p-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 rounded-[1.35rem] bg-slate-50/75 p-1.5">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.v;
@@ -2486,6 +2496,7 @@ export default function PanelIngresar() {
           puedeAprobarReapertura={puedeAprobarReapertura}
         />
       )}
+      {tab === 'informe' && puedeVerInforme && <InformeDiarioNV />}
       {tab === 'consolidados' && puedeEscribir && <TabConsolidados />}
     </div>
   );
