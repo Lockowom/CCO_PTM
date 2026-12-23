@@ -66,6 +66,8 @@ import {
 // Versión instalada (inyectada por Vite desde package.json).
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
+const INVENTORY_INDICATORS_OWNER_UID = 'c12e2286-9619-445e-afe4-e9aefc51996c';
+
 const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -128,6 +130,8 @@ const Navbar = () => {
   const esAdmin = user?.rol === 'ADMIN' || user?.es_admin_delegado === true;
   const canAccessRoute = (path, sectionId) => {
     const [base, query] = String(path).split('?');
+    if (base === '/inventory/indicadores' && user?.auth_uid !== INVENTORY_INDICATORS_OWNER_UID)
+      return false;
     if (base === '/panel/rutas') return puedeVerCoordinacionRutas(user, hasPermission, roles);
     if (esAdmin) return true;
     if (sectionId === 'admin') return false; // sección admin: solo ADMIN/delegado
@@ -242,6 +246,11 @@ const Navbar = () => {
               label: 'Conteo · Proyección',
               path: '/inventory/conteo?tab=proyeccion',
               icon: <TrendingUp size={16} />
+            },
+            {
+              label: 'Indicadores de Inventario',
+              path: '/inventory/indicadores',
+              icon: <BarChart3 size={16} />
             },
             {
               label: 'Análisis · Resumen',
