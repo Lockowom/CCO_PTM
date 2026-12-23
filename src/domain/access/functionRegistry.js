@@ -738,6 +738,18 @@ export const FUNCTION_REGISTRY = [
     deprecated: false
   },
   {
+    id: 'inventory.indicadores.view',
+    screen: 'inventory.indicadores',
+    module: 'inventario',
+    label: 'Ver indicadores privados',
+    risk: 'LOW',
+    scopeAware: false,
+    auditRequired: false,
+    critical: false,
+    defaultAccess: 'DENY',
+    deprecated: false
+  },
+  {
     id: 'inventory.analisis.view',
     screen: 'inventory.analisis',
     module: 'inventario',
