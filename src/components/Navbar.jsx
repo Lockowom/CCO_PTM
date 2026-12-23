@@ -250,7 +250,7 @@ const Navbar = () => {
             {
               label: 'Indicadores de Inventario',
               path: '/inventory/indicadores',
-              icon: <BarChart3 size={16} />
+              icon: <FileBarChart size={16} />
             },
             {
               label: 'Análisis · Resumen',
