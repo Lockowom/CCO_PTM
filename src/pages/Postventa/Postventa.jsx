@@ -36,6 +36,9 @@ import { comunasDeRegion } from '../../constants/comunasChile';
 import { publicUrl, publicBaseUrl } from '../../lib/publicUrl';
 import { fetchNvPanel } from '../../services/panelPtm';
 import { puedeVerTab } from '../../constants/permissions';
+import { puedeVerCorreosPostventa } from '../../domain/access/postventaMailAccess';
+import TicketDocumentos from './TicketDocumentos';
+import TicketRendiciones from './TicketRendiciones';
 import {
   PV_REGIONES,
   PV_TIPOS_SOLICITUD,
@@ -58,6 +61,7 @@ import {
   usePvDashboard,
   useFamiliasStock,
   useCorreosTicket,
+  useCorreosSinTicket,
   esCorreoInterno,
   useEliminarTicket,
   useEliminarCorreo,
@@ -130,6 +134,7 @@ export default function Postventa() {
 
   const puedeTab = (id) => puedeVerTab(hasPermission, '/postventa/tickets', id);
   const visibleTabs = TABS.filter((t) => {
+    if (t.id === 'bandeja' && !puedeVerCorreosPostventa(user)) return false;
     if (!puedeTab(t.id)) return false; // control fino por pestaña (Roles)
     if (t.id === 'nuevo') return canManage; // crear requiere gestión
     if (t.id === 'tecnicos') return canSupervise; // técnicos requiere supervisión
@@ -180,7 +185,8 @@ function TabTickets({ canManage, canSupervise }) {
     origen: '',
     q: ''
   });
-  const { data: tickets = [], isLoading } = useTickets(filtros);
+  const { data: tickets = [], isLoading, isError, error } = useTickets(filtros);
+  const { data: ticketsPorEstado = [], isLoading: contandoEstados, isError: errorEstados } = useTickets({ ...filtros, estado: '' });
   const { data: tecnicos = [] } = useTecnicos();
   const [editar, setEditar] = useState(null);
 
@@ -269,6 +275,19 @@ function TabTickets({ canManage, canSupervise }) {
 
   return (
     <div className="space-y-4">
+      <section aria-label="Resumen de tickets por estado" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-black text-slate-900">Seguimiento de tickets</h2><p className="text-xs text-slate-500">Selecciona un estado para consultar sus tickets. Los conteos usan los resultados cargados y pueden ser parciales cuando hay muchos registros.</p></div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['', ...PV_ESTADOS].map((estado) => {
+            const total = estado ? ticketsPorEstado.filter((t) => t.estado === estado).length : ticketsPorEstado.length;
+            return <button key={estado || 'todos'} type="button" aria-pressed={filtros.estado === estado} onClick={() => setF('estado', estado)} className={`rounded-xl border px-3 py-2 text-xs font-bold ${filtros.estado === estado ? 'border-orange-500 bg-orange-500 text-white' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+              {estado || 'Todos'} <span className="ml-1">{contandoEstados ? '…' : errorEstados ? '—' : total}</span>
+            </button>;
+          })}
+        </div>
+      </section>
       {/* Filtros */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[200px]">
@@ -333,153 +352,30 @@ function TabTickets({ canManage, canSupervise }) {
         )}
       </div>
 
-      {/* Tabla */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wide">
-                {canSupervise && (
-                  <th className="px-3 py-3 w-8">
-                    <input
-                      type="checkbox"
-                      checked={allSel}
-                      onChange={toggleAll}
-                      className="accent-rose-600 w-4 h-4"
-                      title="Seleccionar todos"
-                    />
-                  </th>
-                )}
-                <th className="text-left font-bold px-4 py-3">Ticket</th>
-                <th className="text-left font-bold px-4 py-3">Cliente / Equipo</th>
-                <th className="text-left font-bold px-4 py-3">Tipo</th>
-                <th className="text-left font-bold px-4 py-3">Técnico</th>
-                <th className="text-left font-bold px-4 py-3">Prioridad</th>
-                <th className="text-left font-bold px-4 py-3">Estado</th>
-                <th className="text-right font-bold px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading && (
-                <tr>
-                  <td
-                    colSpan={canSupervise ? 8 : 7}
-                    className="px-4 py-10 text-center text-slate-400"
-                  >
-                    Cargando…
-                  </td>
-                </tr>
-              )}
-              {!isLoading && !tickets.length && (
-                <tr>
-                  <td
-                    colSpan={canSupervise ? 8 : 7}
-                    className="px-4 py-10 text-center text-slate-400"
-                  >
-                    Sin tickets
-                  </td>
-                </tr>
-              )}
-              {tickets.map((t) => (
-                <tr
-                  key={t.id}
-                  className={`hover:bg-orange-50/40 ${sel.has(t.numero) ? 'bg-rose-50/50' : ''}`}
-                >
-                  {canSupervise && (
-                    <td className="px-3 py-3 align-top">
-                      <input
-                        type="checkbox"
-                        checked={sel.has(t.numero)}
-                        onChange={() => toggleSel(t.numero)}
-                        className="accent-rose-600 w-4 h-4 mt-0.5"
-                      />
-                    </td>
-                  )}
-                  <td className="px-4 py-3 align-top">
-                    <div className="font-black text-slate-800 flex items-center gap-1.5">
-                      {t.numero}
-                      {t.origen === 'Correo' && (
-                        <Mail size={13} className="text-sky-500" title="Creado desde correo" />
-                      )}
-                      {t.origen === 'Calidad' && (
-                        <span
-                          title={`Generado desde Acción de Calidad ${t.accion_folio || ''}`}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-100 text-emerald-700 border-emerald-200"
-                        >
-                          <ClipboardList size={10} /> Calidad
-                        </span>
-                      )}
-                    </div>
-                    {t.folio_tipo && (
-                      <div className="mt-0.5">
-                        <span
-                          className={`inline-block px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold border ${pvFolioCls(t)}`}
-                        >
-                          {t.folio_tipo}
-                        </span>
-                      </div>
-                    )}
-                    <div className="text-[11px] text-slate-400">{fechaCL(t.fecha_apertura)}</div>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <div className="font-semibold text-slate-700">{t.cliente}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {t.comuna ? `${t.comuna}, ` : ''}
-                      {t.region}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {t.equipo_modelo}
-                      {t.numero_serie ? ` · ${t.numero_serie}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvTipoCls(t.tipo_solicitud)}`}
-                    >
-                      {t.tipo_solicitud}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top text-slate-600">{t.tecnico_asignado}</td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvPrioridadCls(t.prioridad)}`}
-                    >
-                      {t.prioridad}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvEstadoCls(t.estado)}`}
-                    >
-                      {t.estado}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        onClick={() => setEditar(t)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1 text-xs font-bold"
-                      >
-                        <Pencil size={13} /> {canManage ? 'Editar' : 'Ver'}
-                      </button>
-                      {canSupervise && (
-                        <button
-                          onClick={() => borrarUno(t)}
-                          title="Eliminar ticket"
-                          className="px-2 py-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 inline-flex items-center text-xs font-bold"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
+      {/* Bandeja de tickets */}
+      <section aria-label="Listado de tickets" className="space-y-3">
+        {canSupervise && tickets.length > 0 && <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" checked={allSel} onChange={toggleAll} className="h-4 w-4 accent-orange-600" /> Seleccionar todos los tickets mostrados</label>}
+        {isLoading && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">Cargando tickets…</div>}
+        {isError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">No se pudieron cargar los tickets: {error?.message || 'intenta nuevamente'}</p>}
+        {!isLoading && !isError && !tickets.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">No hay tickets para los filtros seleccionados.</div>}
+        {!isLoading && tickets.map((t) => (
+          <article key={t.id} className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors hover:border-orange-300 ${sel.has(t.numero) ? 'border-orange-400 bg-orange-50/30' : 'border-slate-200'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                {canSupervise && <input type="checkbox" checked={sel.has(t.numero)} onChange={() => toggleSel(t.numero)} aria-label={`Seleccionar ${t.numero}`} className="mt-1 h-4 w-4 accent-orange-600" />}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-black text-slate-900">{t.numero}</span>{t.folio_tipo && <span className={`rounded-lg border px-1.5 py-0.5 text-[10px] font-bold ${pvFolioCls(t)}`}>{t.folio_tipo}</span>}{t.origen === 'Calidad' && <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Calidad</span>}{t.origen === 'Correo' && <Mail size={13} className="text-sky-500" aria-label="Creado desde correo" />}</div>
+                  <div className="mt-1 font-semibold text-slate-700">{t.cliente}</div>
+                  <div className="mt-1 text-xs text-slate-500">{t.equipo_modelo}{t.numero_serie ? ` · Serie ${t.numero_serie}` : ''} · {t.comuna ? `${t.comuna}, ` : ''}{t.region}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5"><span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${pvTipoCls(t.tipo_solicitud)}`}>{t.tipo_solicitud}</span><span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${pvPrioridadCls(t.prioridad)}`}>Prioridad {t.prioridad}</span><span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">{t.tecnico_asignado || 'Sin asignar'}</span></div>
+                  <div className="mt-2 text-[11px] text-slate-400">Apertura: {fechaCL(t.fecha_apertura)}</div>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-lg border px-2 py-1 text-[11px] font-black ${pvEstadoCls(t.estado)}`}>{t.estado}</span><div className="flex items-center gap-1.5"><button type="button" onClick={() => setEditar(t)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Pencil size={13} /> {canManage ? 'Editar' : 'Ver'}</button>{canSupervise && <button type="button" onClick={() => borrarUno(t)} title="Eliminar ticket" aria-label={`Eliminar ${t.numero}`} className="rounded-lg border border-rose-200 p-2 text-rose-500 hover:bg-rose-50"><Trash2 size={14} /></button>}</div></div>
+            </div>
+          </article>
+        ))}
+      </section>
       {editar && (
         <ModalEditar
           ticket={editar}
@@ -499,6 +395,9 @@ function TabBandeja({ canManage, canSupervise }) {
   const [origen, setOrigen] = useState(''); // '', 'interno', 'externo'
   const { data: todos = [], isLoading } = useTickets(q.trim() ? { q } : {});
   const { data: tecnicos = [] } = useTecnicos(true);
+  const { data: sinTicket = [], isLoading: cargandoSinTicket, isError: errorSinTicket } = useCorreosSinTicket();
+  const asociarCorreo = useReasociarCorreo();
+  const [destinosCorreo, setDestinosCorreo] = useState({});
   const derivar = useActualizarTicket();
   const eliminar = useEliminarTicket();
   const [editar, setEditar] = useState(null);
@@ -575,6 +474,24 @@ function TabBandeja({ canManage, canSupervise }) {
 
   return (
     <div className="space-y-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Correos sin ticket">
+        <h2 className="font-black text-slate-800">Correos sin ticket</h2>
+        <p className="text-xs text-slate-500">Los mensajes nuevos se conservan aquí sin generar tickets. Se muestran hasta 200 mensajes recientes.</p>
+        {cargandoSinTicket && <p className="mt-3 text-sm text-slate-500">Cargando correos…</p>}
+        {errorSinTicket && <p role="alert" className="mt-3 text-sm text-rose-700">No se pudieron cargar los correos. Verifica los permisos y vuelve a intentar.</p>}
+        {!cargandoSinTicket && !errorSinTicket && sinTicket.length === 0 && <p className="mt-3 text-sm text-slate-500">No hay mensajes sin ticket.</p>}
+        <div className="mt-3 space-y-2">{sinTicket.filter((c) => {
+          const texto = `${c.remitente_nombre || ''} ${c.remitente_email || ''} ${c.asunto || ''}`.toLowerCase();
+          return texto.includes(q.trim().toLowerCase()) && (!origen || (esCorreoInterno(c.remitente_email) ? 'interno' : 'externo') === origen);
+        }).map((c) => <details key={c.id_correo} className="rounded-xl border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-bold text-slate-800">{c.asunto || '(sin asunto)'} · {c.remitente_nombre || c.remitente_email || 'Sin remitente'} · {fechaHoraCL(c.recibido)}</summary>
+          <div className="mt-3 space-y-2 text-xs text-slate-600"><p>De: {c.remitente_email || '—'} · Para: {c.para || '—'} · CC: {c.cc || '—'}</p><p className="whitespace-pre-wrap break-words">{c.cuerpo || '(sin contenido)'}</p>{c.adjuntos && <p>Adjuntos informados: {c.adjuntos}</p>}
+            <form className="flex flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); const numeroDestino=(destinosCorreo[c.id_correo] || '').trim(); if (!numeroDestino) return; try { await asociarCorreo.mutateAsync({ idCorreo:c.id_correo, numeroDestino }); toast.success('Correo vinculado al ticket'); } catch (error) { toast.error(error.message || 'No se pudo vincular el correo'); } }}>
+              <label htmlFor={`destino-${c.id_correo}`} className="font-bold">Vincular a ticket existente</label><input id={`destino-${c.id_correo}`} value={destinosCorreo[c.id_correo] || ''} onChange={(e)=>setDestinosCorreo((v)=>({...v,[c.id_correo]:e.target.value}))} placeholder="N° de ticket" className="rounded-lg border border-slate-200 px-2 py-1.5" /><button type="submit" disabled={asociarCorreo.isPending || !(destinosCorreo[c.id_correo] || '').trim()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-40">Vincular</button>
+            </form>
+          </div>
+        </details>)}</div>
+      </section>
       {/* Barra */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
@@ -1424,6 +1341,7 @@ function InformeCalidadModal({ numero, onClose }) {
 
 // ─── Modal editar ────────────────────────────────────────────────────────────
 function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
+  const { hasPermission } = useAuth();
   const actualizar = useActualizarTicket();
   const { data: tecnicos = [] } = useTecnicos(true);
   const { data: familias = [] } = useFamiliasStock();
@@ -1769,6 +1687,8 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
             onChange={(v) => set('observaciones', v)}
             disabled={readOnly}
           />
+          <TicketDocumentos ticketId={ticket.id} canManage={canManage} />
+          {(canManage || hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')) && <TicketRendiciones ticketId={ticket.id} canManage={canManage} canRead={hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')} />}
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-100">
           <button

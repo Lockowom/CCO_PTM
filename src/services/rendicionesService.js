@@ -44,6 +44,7 @@ async function rpc(name, params = {}) {
 }
 
 export const rendicionesAdmin = {
+  reintentarAvisos: () => rpc('rendicion_reintentar_avisos'),
   dashboard: (limit = 200) => rpc('rendicion_admin_dashboard', { p_limit: limit }),
   colaboradoresDetalle: () => rpc('rendicion_admin_colaboradores_detalle'),
   detalle: (id) => rpc('rendicion_admin_detalle', { p_id: id }),

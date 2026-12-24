@@ -246,7 +246,9 @@ export async function downloadRendicionPDF(data) {
   const pdfMake = pdfMakeMod.default || pdfMakeMod;
   const fonts = pdfFontsMod.default || pdfFontsMod;
   const r = data.rendicion;
-  pdfMake.vfs = fonts.pdfMake?.vfs || fonts.vfs || pdfMake.vfs;
+  const vfs = fonts.pdfMake?.vfs || fonts.vfs || (fonts['Roboto-Regular.ttf'] ? fonts : null);
+  if (!vfs) throw new Error('No se pudieron cargar las fuentes del PDF.');
+  pdfMake.vfs = vfs;
   const logo = await imageDataUrl('/logo-ptm.png');
   const evidence = await Promise.all(
     (data.fotos || [])

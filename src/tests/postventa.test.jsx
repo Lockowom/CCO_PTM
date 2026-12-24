@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -127,9 +127,10 @@ vi.mock('../supabase', () => ({
   }
 }));
 
+const auth = vi.hoisted(() => ({ email: 'admin@sistema.com' }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'u1', rol: 'ADMIN', es_admin_delegado: false, nombre: 'QA Tester' },
+    user: { id: 'u1', rol: 'ADMIN', email: auth.email, es_admin_delegado: false, nombre: 'QA Tester' },
     hasPermission: () => true,
     logout: vi.fn()
   })
@@ -147,7 +148,7 @@ function wrap(ui, route = '/postventa/tickets') {
 }
 
 describe('Post-Venta / Servicio Técnico (integrado en CCO)', () => {
-  beforeEach(() => cleanup());
+  beforeEach(() => { cleanup(); auth.email = 'admin@sistema.com'; });
 
   it('monta el módulo y lista los tickets de CCO', async () => {
     wrap(<Postventa />);
@@ -177,6 +178,21 @@ describe('Post-Venta / Servicio Técnico (integrado en CCO)', () => {
     // El ticket origen='Correo' (TKT-2026-002) aparece (carga asíncrona) y se puede derivar.
     await waitFor(() => expect(screen.getByText('TKT-2026-002')).toBeInTheDocument());
     expect(screen.getByText(/Derivar a técnico/i)).toBeInTheDocument();
+  });
+
+  it('otro administrador no abre la bandeja mediante un enlace directo', async () => {
+    auth.email = 'otro@example.invalid';
+    wrap(<Postventa />, '/postventa/tickets?tab=bandeja');
+    await waitFor(() => expect(screen.getByText('TKT-2026-001')).toBeInTheDocument());
+    expect(screen.queryByText('Bandeja de Correos')).not.toBeInTheDocument();
+  });
+
+  it('muestra adjuntos y rendiciones en el detalle del ticket', async () => {
+    wrap(<Postventa />);
+    await screen.findByText('TKT-2026-001');
+    fireEvent.click(screen.getAllByRole('button', { name: /Editar/i })[0]);
+    expect(screen.getByRole('region', { name: 'Cotizaciones y documentos' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Rendiciones del ticket' })).toBeInTheDocument();
   });
 
   it('la sección Calendario (deep-link ?tab=calendario) muestra la grilla mensual', async () => {

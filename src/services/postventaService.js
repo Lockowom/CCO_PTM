@@ -233,6 +233,19 @@ export function useEliminarCorreo() {
 }
 
 // Reasociar un correo al ticket CORRECTO (mueve ticket_id/conversation_id).
+export function useCorreosSinTicket() {
+  return useQuery({
+    queryKey: ['pv_correos', 'sin_ticket'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('tms_postventa_correos')
+        .select('id_correo,remitente_nombre,remitente_email,para,cc,asunto,cuerpo,adjuntos,recibido')
+        .is('ticket_id', null).order('recibido', { ascending: false }).limit(200);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
 export function useReasociarCorreo() {
   const qc = useQueryClient();
   return useMutation({
