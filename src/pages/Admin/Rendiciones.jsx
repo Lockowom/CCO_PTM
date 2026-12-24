@@ -703,7 +703,7 @@ export default function Rendiciones() {
                 >
                   <FileSpreadsheet size={16} /> Excel
                 </button>
-                <button className="close" onClick={() => setDetail(null)}>
+                <button type="button" className="close" aria-label="Cerrar detalle de rendición" onClick={() => setDetail(null)}>
                   <X />
                 </button>
               </div>

@@ -250,19 +250,22 @@
   background: #fee2e2;
 }
 .ra-modal-backdrop {
+  --ra-modal-top: calc(6.5rem + var(--sat, 0px));
+  --ra-modal-bottom: max(0.75rem, var(--sab, 0px));
   position: fixed;
   inset: 0;
   background: #0f172aa8;
   z-index: 1100;
   display: grid;
-  place-items: center;
-  padding: 20px;
+  place-items: start center;
+  padding: var(--ra-modal-top) 0.75rem var(--ra-modal-bottom);
 }
 .ra-modal {
   background: #fff;
   border-radius: 18px;
-  width: min(1120px, 96vw);
-  max-height: 92vh;
+  width: min(1120px, 100%);
+  max-height: calc(100vh - var(--ra-modal-top) - var(--ra-modal-bottom));
+  max-height: calc(100dvh - var(--ra-modal-top) - var(--ra-modal-bottom));
   overflow: auto;
   box-shadow: 0 25px 60px #0004;
 }
@@ -275,6 +278,8 @@
   padding: 17px 20px;
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .ra-modal header h2,
 .ra-modal header p,
@@ -288,6 +293,7 @@
 }
 .ra-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 .ra-modal-actions .close {
@@ -396,24 +402,31 @@
     justify-content: center;
   }
   .ra-modal-backdrop {
-    padding: 0;
+    --ra-modal-top: calc(5.5rem + var(--sat, 0px));
+    padding-right: max(0.5rem, var(--sar, 0px));
+    padding-left: max(0.5rem, var(--sal, 0px));
   }
   .ra-modal {
-    width: 100vw;
-    height: 100vh;
-    max-height: none;
-    border-radius: 0;
+    width: 100%;
+    border-radius: 14px;
   }
   .ra-modal > header {
     align-items: flex-start;
   }
   .ra-modal-actions button {
-    font-size: 0;
+    font-size: 12px;
+    padding: 8px 10px;
   }
   .ra-modal-actions svg {
     margin: 0;
   }
   .ra-detail-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 420px) {
+  .ra-modal > header {
+    position: relative;
   }
 }
