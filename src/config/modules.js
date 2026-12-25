@@ -104,6 +104,7 @@ export const APP_ROUTES = [
     label: 'Inventario - Conteo · Proyección',
     module: 'inventario'
   },
+  { value: '/inventory/indicadores', label: 'Inventario - Indicadores privados', module: 'inventario' },
   { value: '/inventory/analisis', label: 'Inventario - Análisis · Resumen', module: 'inventario' },
   {
     value: '/inventory/analisis?tab=antiguos_disp',
@@ -216,6 +217,7 @@ export const APP_PERMISSIONS = [
       { id: 'view_insumos', label: 'Panel de Insumos · Ver' },
       { id: 'manage_insumos', label: 'Panel de Insumos · Editar stock/umbrales' },
       { id: 'manage_locations', label: 'Gestionar Ubicaciones WMS (y Bodegas Softland)' },
+      { id: 'view_inventory_indicators', label: 'Indicadores de Inventario · Acceso privado' },
       // Análisis de Códigos — TODO o por pestaña:
       { id: 'view_analisis', label: 'Análisis · TODAS las pestañas' },
       { id: 'analisis_tab_resumen', label: 'Análisis · Resumen' },

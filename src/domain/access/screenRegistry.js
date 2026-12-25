@@ -245,6 +245,18 @@ export const SCREEN_REGISTRY = [
     active: true
   },
   {
+    id: 'inventory.indicadores',
+    module: 'inventario',
+    label: 'Indicadores de Inventario',
+    routes: ['/inventory/indicadores'],
+    defaultPermission: 'view_inventory_indicators',
+    risk: 'MEDIUM',
+    privateBeta: false,
+    navigation: true,
+    mobileEnabled: false,
+    active: true
+  },
+  {
     id: 'inventory.analisis',
     module: 'inventario',
     label: 'Análisis de Códigos',

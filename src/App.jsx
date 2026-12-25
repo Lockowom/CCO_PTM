@@ -84,6 +84,7 @@ const DashboardReal = React.lazy(() => import('./pages/Panel/dash/DashboardReal'
 const CoordinacionRutas = React.lazy(() => import('./pages/Panel/rutas/CoordinacionRutas'));
 const ConteoCiclico = React.lazy(() => import('./pages/Inventory/ConteoCiclico'));
 const AnalisisCodigos = React.lazy(() => import('./pages/Inventory/AnalisisCodigos'));
+const IndicadoresInventario = React.lazy(() => import('./pages/Inventory/IndicadoresInventario'));
 const Carteles = React.lazy(() => import('./pages/Inventory/Carteles'));
 const Insumos = React.lazy(() => import('./pages/Inventory/Insumos'));
 const BloqueDetalle = React.lazy(() => import('./pages/Inventory/BloqueDetalle'));
@@ -785,6 +786,14 @@ function AppContent() {
               element={
                 <ErrorBoundary>
                   <AnalisisCodigos />
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="inventory/indicadores"
+              element={
+                <ErrorBoundary>
+                  <IndicadoresInventario />
                 </ErrorBoundary>
               }
             />
