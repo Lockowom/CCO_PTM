@@ -1,17 +1,24 @@
 import { useState } from 'react';
-import { KeyRound, LogIn } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { supabase } from '../../../supabase';
 import { verificarTOTP } from '../../../services/securityService';
 import { friendlyError } from '../rendicionesAppService';
 
 function LoginCard({ subtitle, children }) {
   return (
-    <main className="ra-center ra-login">
-      <section className="ra-card">
-        <img className="ra-logo" src="./logo-ptm.png" alt="PTM" />
-        <h1>Rendiciones</h1>
-        <p className="ra-muted">{subtitle}</p>
-        {children}
+    <main className="ra-login-page">
+      <section className="ra-login-card">
+        <div className="ra-login-hero">
+          <div className="ra-brand-badge ra-brand-badge-lg" aria-hidden="true">
+            ✓
+          </div>
+        </div>
+        <div className="ra-login-body">
+          <h1>CCO Rendiciones</h1>
+          <p className="ra-login-sub">{subtitle}</p>
+          {children}
+          <p className="ra-login-foot">Acceso seguro CCO</p>
+        </div>
       </section>
     </main>
   );
@@ -25,7 +32,7 @@ export default function LoginScreen({ online }) {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!email.trim() || !password) return setError('Ingresa tu correo y clave de CCO.');
+    if (!email.trim() || !password) return setError('Ingresa tu correo y contraseña de CCO.');
     setBusy(true);
     setError('');
     try {
@@ -41,32 +48,33 @@ export default function LoginScreen({ online }) {
   };
 
   return (
-    <LoginCard subtitle="Ingresa con tu usuario y clave de CCO.">
+    <LoginCard subtitle="Ingresa con tu cuenta de CCO">
       <form onSubmit={submit} className="ra-form" noValidate>
-        <label>
-          <span>Correo</span>
+        <label className="ra-upper">
+          <span>Correo electrónico</span>
           <input
             type="email"
             autoComplete="username"
             inputMode="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="usuario@empresa.cl"
+            placeholder="nombre@empresa.cl"
           />
         </label>
-        <label>
-          <span>Clave</span>
+        <label className="ra-upper">
+          <span>Contraseña</span>
           <input
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
           />
         </label>
         {error && <p className="ra-error">{error}</p>}
         {!online && <p className="ra-error">Necesitas internet para ingresar.</p>}
-        <button className="ra-btn" disabled={busy || !online}>
-          <LogIn size={18} /> {busy ? 'Ingresando…' : 'Ingresar'}
+        <button className="ra-btn ra-btn-full" disabled={busy || !online}>
+          {busy ? 'Iniciando sesión…' : 'Iniciar sesión →'}
         </button>
       </form>
     </LoginCard>
@@ -96,9 +104,9 @@ export function MfaScreen({ factorId, online, onVerified, onCancel }) {
   return (
     <LoginCard subtitle="Ingresa el código de 6 dígitos de tu app autenticadora.">
       <form onSubmit={submit} className="ra-form" noValidate>
-        <label>
+        <label className="ra-upper">
           <span>
-            <KeyRound size={15} /> Código de verificación
+            <KeyRound size={14} /> Código de verificación
           </span>
           <input
             autoFocus
@@ -110,10 +118,10 @@ export function MfaScreen({ factorId, online, onVerified, onCancel }) {
           />
         </label>
         {error && <p className="ra-error">{error}</p>}
-        <button className="ra-btn" disabled={busy || !online}>
+        <button className="ra-btn ra-btn-full" disabled={busy || !online}>
           {busy ? 'Verificando…' : 'Verificar'}
         </button>
-        <button type="button" className="ra-btn ra-btn-ghost" onClick={onCancel}>
+        <button type="button" className="ra-btn ra-btn-ghost ra-btn-full" onClick={onCancel}>
           Cancelar
         </button>
       </form>

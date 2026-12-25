@@ -79,16 +79,16 @@ describe('APK Rendiciones · servicio y pantallas', () => {
 
   it('LoginScreen deshabilita el ingreso sin conexión y autentica con correo/clave CCO', async () => {
     const { rerender } = render(<LoginScreen online={false} />);
-    expect(screen.getByRole('button', { name: /ingresar/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /iniciar sesión/i })).toBeDisabled();
     expect(screen.getByText(/necesitas internet/i)).toBeInTheDocument();
 
     supabase.auth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });
     rerender(<LoginScreen online={true} />);
-    fireEvent.change(screen.getByPlaceholderText('usuario@empresa.cl'), {
+    fireEvent.change(screen.getByPlaceholderText('nombre@empresa.cl'), {
       target: { value: 'Cesar@Empresa.cl ' }
     });
-    fireEvent.change(screen.getByLabelText(/clave/i), { target: { value: 'secreta' } });
-    fireEvent.click(screen.getByRole('button', { name: /ingresar/i }));
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: 'secreta' } });
+    fireEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
     await waitFor(() =>
       expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({

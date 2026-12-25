@@ -27,102 +27,115 @@ export default function MisRendiciones({ context, online, onNew, onOpen, onLogou
   }, [load]);
 
   return (
-    <main className="ra-shell">
-      <header className="ra-header">
-        <div className="ra-header-brand">
-          <img src="./logo-ptm.png" alt="PTM" />
-          <div>
-            <h1>Mis rendiciones</h1>
-            <p className="ra-muted">{context.tecnico?.nombre || context.usuario?.nombre}</p>
+    <>
+      <header className="ra-navy-header">
+        <div className="ra-navy-header-inner">
+          <div className="ra-brand-badge" aria-hidden="true">
+            ✓
           </div>
-        </div>
-        <div className="ra-header-actions">
-          <button
-            type="button"
-            className="ra-icon-btn"
-            onClick={load}
-            disabled={loading || !online}
-            aria-label="Actualizar"
-          >
-            <RefreshCw size={18} className={loading ? 'ra-spin' : ''} />
-          </button>
-          <button
-            type="button"
-            className="ra-icon-btn"
-            onClick={onLogout}
-            aria-label="Cerrar sesión"
-          >
-            <LogOut size={18} />
-          </button>
+          <div className="ra-navy-titles">
+            <h1>CCO Rendiciones</h1>
+            <p>{context.tecnico?.nombre || context.usuario?.nombre} · Sesión iniciada</p>
+          </div>
+          <div className="ra-header-actions">
+            <button
+              type="button"
+              className="ra-navy-btn"
+              onClick={load}
+              disabled={loading || !online}
+              aria-label="Actualizar"
+            >
+              <RefreshCw size={17} className={loading ? 'ra-spin' : ''} />
+            </button>
+            <button
+              type="button"
+              className="ra-navy-btn"
+              onClick={onLogout}
+              aria-label="Cerrar sesión"
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
         </div>
       </header>
 
-      {!context.envios_habilitados && (
-        <div className="ra-banner-warn" role="alert">
-          Los envíos desde la APK están deshabilitados temporalmente por administración.
+      <main className="ra-shell">
+        <div className="ra-page-intro">
+          <div>
+            <h2>Mis rendiciones</h2>
+            <p>Historial de rendiciones enviadas a CCO</p>
+          </div>
         </div>
-      )}
 
-      {error && (
-        <section className="ra-card ra-status">
-          <p className="ra-error">{error}</p>
-          <button type="button" className="ra-btn" onClick={load} disabled={!online}>
-            Reintentar
+        {!context.envios_habilitados && (
+          <div className="ra-banner-warn" role="alert">
+            Los envíos desde la APK están deshabilitados temporalmente por administración.
+          </div>
+        )}
+
+        {error && (
+          <section className="ra-card ra-status">
+            <p className="ra-error">{error}</p>
+            <button type="button" className="ra-btn" onClick={load} disabled={!online}>
+              Reintentar
+            </button>
+          </section>
+        )}
+
+        {!error && items === null && (
+          <section className="ra-center ra-inline-loading">
+            <span className="ra-spinner" />
+            <p className="ra-muted">Cargando rendiciones…</p>
+          </section>
+        )}
+
+        {!error && items && items.length === 0 && (
+          <section className="ra-card ra-empty">
+            <FileText size={32} />
+            <h2>Sin rendiciones todavía</h2>
+            <p className="ra-muted">Presiona el botón de abajo para registrar tu primera rendición.</p>
+          </section>
+        )}
+
+        {!error && items && items.length > 0 && (
+          <ul className="ra-list">
+            {items.map((r) => (
+              <li key={r.id}>
+                <button type="button" className="ra-list-item" onClick={() => onOpen(r.id)}>
+                  <div className="ra-list-top">
+                    <strong>{r.folio_texto}</strong>
+                    <span
+                      className={`ra-badge ${r.cabecera_completa ? 'ra-badge-ok' : 'ra-badge-pending'}`}
+                    >
+                      {r.estado}
+                    </span>
+                  </div>
+                  <div className="ra-list-mid">
+                    <span>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</span>
+                    <strong>{money(r.total)}</strong>
+                  </div>
+                  <div className="ra-list-meta">
+                    <span>{r.items} gasto(s)</span>
+                    <span>·</span>
+                    <span>{r.fotos} foto(s)</span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="ra-fab-bar">
+          <button
+            type="button"
+            className="ra-btn ra-btn-fab"
+            onClick={onNew}
+            disabled={!context.envios_habilitados}
+          >
+            <Plus size={20} /> Nueva rendición
           </button>
-        </section>
-      )}
-
-      {!error && items === null && (
-        <section className="ra-center ra-inline-loading">
-          <span className="ra-spinner" />
-          <p className="ra-muted">Cargando rendiciones…</p>
-        </section>
-      )}
-
-      {!error && items && items.length === 0 && (
-        <section className="ra-card ra-empty">
-          <FileText size={32} />
-          <h2>Sin rendiciones todavía</h2>
-          <p className="ra-muted">Presiona el botón de abajo para registrar tu primera rendición.</p>
-        </section>
-      )}
-
-      {!error && items && items.length > 0 && (
-        <ul className="ra-list">
-          {items.map((r) => (
-            <li key={r.id}>
-              <button type="button" className="ra-list-item" onClick={() => onOpen(r.id)}>
-                <div className="ra-list-top">
-                  <strong>{r.folio_texto}</strong>
-                  <span className={`ra-badge ${r.cabecera_completa ? 'ra-badge-ok' : 'ra-badge-pending'}`}>
-                    {r.estado}
-                  </span>
-                </div>
-                <div className="ra-list-mid">
-                  <span>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</span>
-                  <strong>{money(r.total)}</strong>
-                </div>
-                <div className="ra-list-meta">
-                  <span>{r.items} gasto(s)</span>
-                  <span>·</span>
-                  <span>{r.fotos} foto(s)</span>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="ra-fab-bar">
-        <button
-          type="button"
-          className="ra-btn ra-btn-fab"
-          onClick={onNew}
-          disabled={!context.envios_habilitados}
-        >
-          <Plus size={20} /> Nueva rendición
-        </button>
-      </div>
-    </main>
+        </div>
+      </main>
+    </>
   );
 }

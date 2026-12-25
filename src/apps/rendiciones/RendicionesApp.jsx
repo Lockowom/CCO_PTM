@@ -8,6 +8,7 @@ import LoginScreen, { MfaScreen } from './screens/LoginScreen';
 import MisRendiciones from './screens/MisRendiciones';
 import NuevaRendicion from './screens/NuevaRendicion';
 import DetalleRendicion from './screens/DetalleRendicion';
+import RendicionEnviada from './screens/RendicionEnviada';
 import './rendicionesApp.css';
 
 // mfa: undefined = sin revisar, null = no requiere, string = factorId pendiente.
@@ -109,7 +110,17 @@ export default function RendicionesApp() {
         context={context}
         online={online}
         onBack={() => setScreen({ name: 'lista' })}
-        onCreated={(id) => setScreen({ name: 'detalle', id })}
+        onCreated={({ report, failed }) => setScreen({ name: 'enviada', report, failed })}
+      />
+    );
+  } else if (screen.name === 'enviada') {
+    body = (
+      <RendicionEnviada
+        report={screen.report}
+        failed={screen.failed}
+        onNew={() => setScreen({ name: 'nueva' })}
+        onView={() => setScreen({ name: 'detalle', id: screen.report.id })}
+        onList={() => setScreen({ name: 'lista' })}
       />
     );
   } else if (screen.name === 'detalle') {
