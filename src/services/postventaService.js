@@ -132,10 +132,52 @@ export function useEliminarTecnico() {
 // ============================================================================
 // Tickets
 // ============================================================================
-export function useTickets(filtros = {}) {
+const PV_FECHAS_AGENDA = new Set(['fecha_programada', 'fecha_apertura', 'fecha_cierre']);
+export async function fetchPvAgenda({ desde, hasta, campo = 'fecha_programada', tecnico = '' }) {
+  if (!PV_FECHAS_AGENDA.has(campo) || !/^\d{4}-\d{2}-\d{2}$/.test(desde || '') || !/^\d{4}-\d{2}-\d{2}$/.test(hasta || '') || desde > hasta) {
+    throw new Error('El rango de la agenda no es válido.');
+  }
+  let conteo = supabase.from('tms_postventa_tickets').select('id', { count: 'exact', head: true })
+    .gte(campo, desde).lte(campo, hasta);
+  if (tecnico) conteo = conteo.eq('tecnico_asignado', tecnico);
+  const { count: totalInicial, error: errorConteo } = await conteo;
+  if (errorConteo) throw errorConteo;
+  if (!Number.isInteger(totalInicial)) throw new Error('No se pudo verificar el total de la agenda.');
+  if (totalInicial === 0) return [];
+  const resultado = [];
+  const tamano = 500;
+  let inicio = 0;
+  for (let pagina = 0; pagina < 100; pagina += 1) {
+    let query = supabase.from('tms_postventa_tickets').select('*', { count: 'exact' })
+      .gte(campo, desde).lte(campo, hasta).order(campo).order('id')
+      .range(inicio, inicio + tamano - 1);
+    if (tecnico) query = query.eq('tecnico_asignado', tecnico);
+    const { data, error, count } = await query;
+    if (error) throw error;
+    if (!Number.isInteger(count)) throw new Error('No se pudo verificar el total de la agenda.');
+    const filas = data || [];
+    resultado.push(...filas);
+    if (resultado.length >= count) return resultado;
+    if (!filas.length) throw new Error('La agenda cambió durante la consulta; vuelve a actualizar.');
+    inicio += filas.length;
+  }
+  throw new Error('La agenda supera el límite de consulta; selecciona un técnico para acotar los resultados.');
+}
+
+export function usePvAgenda(filtros) {
+  const { desde, hasta, campo, tecnico } = filtros;
+  return useQuery({
+    queryKey: ['pv_tickets', 'agenda', desde, hasta, campo, tecnico || ''],
+    queryFn: () => fetchPvAgenda({ desde, hasta, campo, tecnico }),
+    staleTime: 8_000,
+  });
+}
+
+export function useTickets(filtros = {}, options = {}) {
   const { estado, tecnico, prioridad, tipo, origen, q } = filtros;
   return useQuery({
     queryKey: ['pv_tickets', estado || '', tecnico || '', prioridad || '', tipo || '', origen || '', q || ''],
+    enabled: options.enabled !== false,
     queryFn: async () => {
       let query = supabase.from('tms_postventa_tickets').select('*')
         .order('created_at', { ascending: false }).limit(2000);
@@ -233,6 +275,19 @@ export function useEliminarCorreo() {
 }
 
 // Reasociar un correo al ticket CORRECTO (mueve ticket_id/conversation_id).
+export function useCorreosSinTicket() {
+  return useQuery({
+    queryKey: ['pv_correos', 'sin_ticket'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('tms_postventa_correos')
+        .select('id_correo,remitente_nombre,remitente_email,para,cc,asunto,cuerpo,adjuntos,recibido')
+        .is('ticket_id', null).order('recibido', { ascending: false }).limit(200);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
 export function useReasociarCorreo() {
   const qc = useQueryClient();
   return useMutation({

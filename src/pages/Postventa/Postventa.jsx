@@ -36,6 +36,9 @@ import { comunasDeRegion } from '../../constants/comunasChile';
 import { publicUrl, publicBaseUrl } from '../../lib/publicUrl';
 import { fetchNvPanel } from '../../services/panelPtm';
 import { puedeVerTab } from '../../constants/permissions';
+import { puedeVerCorreosPostventa } from '../../domain/access/postventaMailAccess';
+import TicketDocumentos from './TicketDocumentos';
+import TicketRendiciones from './TicketRendiciones';
 import {
   PV_REGIONES,
   PV_TIPOS_SOLICITUD,
@@ -43,8 +46,6 @@ import {
   PV_ESTADOS,
   PV_COTIZAR,
   PV_RESULTADOS,
-  PV_FLUJO,
-  pvSiguienteEstado,
   pvEstadoCls,
   pvPrioridadCls,
   pvTipoCls,
@@ -53,17 +54,17 @@ import {
   useGuardarTecnico,
   useEliminarTecnico,
   useTickets,
+  usePvAgenda,
   useCrearTicket,
   useActualizarTicket,
   usePvDashboard,
   useFamiliasStock,
   useCorreosTicket,
+  useCorreosSinTicket,
   esCorreoInterno,
   useEliminarTicket,
   useEliminarCorreo,
   useReasociarCorreo,
-  useAvanzarTicket,
-  useCerrarTicket,
   usePvHistorial,
   useInformeCalidadTicket
 } from '../../services/postventaService';
@@ -130,6 +131,7 @@ export default function Postventa() {
 
   const puedeTab = (id) => puedeVerTab(hasPermission, '/postventa/tickets', id);
   const visibleTabs = TABS.filter((t) => {
+    if (t.id === 'bandeja' && !puedeVerCorreosPostventa(user)) return false;
     if (!puedeTab(t.id)) return false; // control fino por pestaña (Roles)
     if (t.id === 'nuevo') return canManage; // crear requiere gestión
     if (t.id === 'tecnicos') return canSupervise; // técnicos requiere supervisión
@@ -180,7 +182,8 @@ function TabTickets({ canManage, canSupervise }) {
     origen: '',
     q: ''
   });
-  const { data: tickets = [], isLoading } = useTickets(filtros);
+  const { data: tickets = [], isLoading, isError, error } = useTickets(filtros);
+  const { data: ticketsPorEstado = [], isLoading: contandoEstados, isError: errorEstados } = useTickets({ ...filtros, estado: '' });
   const { data: tecnicos = [] } = useTecnicos();
   const [editar, setEditar] = useState(null);
 
@@ -269,6 +272,19 @@ function TabTickets({ canManage, canSupervise }) {
 
   return (
     <div className="space-y-4">
+      <section aria-label="Resumen de tickets por estado" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-black text-slate-900">Seguimiento de tickets</h2><p className="text-xs text-slate-500">Selecciona un estado para consultar sus tickets. Los conteos usan los resultados cargados y pueden ser parciales cuando hay muchos registros.</p></div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['', ...PV_ESTADOS].map((estado) => {
+            const total = estado ? ticketsPorEstado.filter((t) => t.estado === estado).length : ticketsPorEstado.length;
+            return <button key={estado || 'todos'} type="button" aria-pressed={filtros.estado === estado} onClick={() => setF('estado', estado)} className={`rounded-xl border px-3 py-2 text-xs font-bold ${filtros.estado === estado ? 'border-orange-500 bg-orange-500 text-white' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+              {estado || 'Todos'} <span className="ml-1">{contandoEstados ? '…' : errorEstados ? '—' : total}</span>
+            </button>;
+          })}
+        </div>
+      </section>
       {/* Filtros */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[200px]">
@@ -333,153 +349,30 @@ function TabTickets({ canManage, canSupervise }) {
         )}
       </div>
 
-      {/* Tabla */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wide">
-                {canSupervise && (
-                  <th className="px-3 py-3 w-8">
-                    <input
-                      type="checkbox"
-                      checked={allSel}
-                      onChange={toggleAll}
-                      className="accent-rose-600 w-4 h-4"
-                      title="Seleccionar todos"
-                    />
-                  </th>
-                )}
-                <th className="text-left font-bold px-4 py-3">Ticket</th>
-                <th className="text-left font-bold px-4 py-3">Cliente / Equipo</th>
-                <th className="text-left font-bold px-4 py-3">Tipo</th>
-                <th className="text-left font-bold px-4 py-3">Técnico</th>
-                <th className="text-left font-bold px-4 py-3">Prioridad</th>
-                <th className="text-left font-bold px-4 py-3">Estado</th>
-                <th className="text-right font-bold px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading && (
-                <tr>
-                  <td
-                    colSpan={canSupervise ? 8 : 7}
-                    className="px-4 py-10 text-center text-slate-400"
-                  >
-                    Cargando…
-                  </td>
-                </tr>
-              )}
-              {!isLoading && !tickets.length && (
-                <tr>
-                  <td
-                    colSpan={canSupervise ? 8 : 7}
-                    className="px-4 py-10 text-center text-slate-400"
-                  >
-                    Sin tickets
-                  </td>
-                </tr>
-              )}
-              {tickets.map((t) => (
-                <tr
-                  key={t.id}
-                  className={`hover:bg-orange-50/40 ${sel.has(t.numero) ? 'bg-rose-50/50' : ''}`}
-                >
-                  {canSupervise && (
-                    <td className="px-3 py-3 align-top">
-                      <input
-                        type="checkbox"
-                        checked={sel.has(t.numero)}
-                        onChange={() => toggleSel(t.numero)}
-                        className="accent-rose-600 w-4 h-4 mt-0.5"
-                      />
-                    </td>
-                  )}
-                  <td className="px-4 py-3 align-top">
-                    <div className="font-black text-slate-800 flex items-center gap-1.5">
-                      {t.numero}
-                      {t.origen === 'Correo' && (
-                        <Mail size={13} className="text-sky-500" title="Creado desde correo" />
-                      )}
-                      {t.origen === 'Calidad' && (
-                        <span
-                          title={`Generado desde Acción de Calidad ${t.accion_folio || ''}`}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-100 text-emerald-700 border-emerald-200"
-                        >
-                          <ClipboardList size={10} /> Calidad
-                        </span>
-                      )}
-                    </div>
-                    {t.folio_tipo && (
-                      <div className="mt-0.5">
-                        <span
-                          className={`inline-block px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold border ${pvFolioCls(t)}`}
-                        >
-                          {t.folio_tipo}
-                        </span>
-                      </div>
-                    )}
-                    <div className="text-[11px] text-slate-400">{fechaCL(t.fecha_apertura)}</div>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <div className="font-semibold text-slate-700">{t.cliente}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {t.comuna ? `${t.comuna}, ` : ''}
-                      {t.region}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {t.equipo_modelo}
-                      {t.numero_serie ? ` · ${t.numero_serie}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvTipoCls(t.tipo_solicitud)}`}
-                    >
-                      {t.tipo_solicitud}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top text-slate-600">{t.tecnico_asignado}</td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvPrioridadCls(t.prioridad)}`}
-                    >
-                      {t.prioridad}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvEstadoCls(t.estado)}`}
-                    >
-                      {t.estado}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        onClick={() => setEditar(t)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1 text-xs font-bold"
-                      >
-                        <Pencil size={13} /> {canManage ? 'Editar' : 'Ver'}
-                      </button>
-                      {canSupervise && (
-                        <button
-                          onClick={() => borrarUno(t)}
-                          title="Eliminar ticket"
-                          className="px-2 py-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 inline-flex items-center text-xs font-bold"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
+      {/* Bandeja de tickets */}
+      <section aria-label="Listado de tickets" className="space-y-3">
+        {canSupervise && tickets.length > 0 && <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" checked={allSel} onChange={toggleAll} className="h-4 w-4 accent-orange-600" /> Seleccionar todos los tickets mostrados</label>}
+        {isLoading && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">Cargando tickets…</div>}
+        {isError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">No se pudieron cargar los tickets: {error?.message || 'intenta nuevamente'}</p>}
+        {!isLoading && !isError && !tickets.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">No hay tickets para los filtros seleccionados.</div>}
+        {!isLoading && tickets.map((t) => (
+          <article key={t.id} className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors hover:border-orange-300 ${sel.has(t.numero) ? 'border-orange-400 bg-orange-50/30' : 'border-slate-200'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                {canSupervise && <input type="checkbox" checked={sel.has(t.numero)} onChange={() => toggleSel(t.numero)} aria-label={`Seleccionar ${t.numero}`} className="mt-1 h-4 w-4 accent-orange-600" />}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-black text-slate-900">{t.numero}</span>{t.folio_tipo && <span className={`rounded-lg border px-1.5 py-0.5 text-[10px] font-bold ${pvFolioCls(t)}`}>{t.folio_tipo}</span>}{t.origen === 'Calidad' && <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Calidad</span>}{t.origen === 'Correo' && <Mail size={13} className="text-sky-500" aria-label="Creado desde correo" />}</div>
+                  <div className="mt-1 font-semibold text-slate-700">{t.cliente}</div>
+                  <div className="mt-1 text-xs text-slate-500">{t.equipo_modelo}{t.numero_serie ? ` · Serie ${t.numero_serie}` : ''} · {t.comuna ? `${t.comuna}, ` : ''}{t.region}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5"><span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${pvTipoCls(t.tipo_solicitud)}`}>{t.tipo_solicitud}</span><span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${pvPrioridadCls(t.prioridad)}`}>Prioridad {t.prioridad}</span><span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">{t.tecnico_asignado || 'Sin asignar'}</span></div>
+                  <div className="mt-2 text-[11px] text-slate-400">Apertura: {fechaCL(t.fecha_apertura)}</div>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-lg border px-2 py-1 text-[11px] font-black ${pvEstadoCls(t.estado)}`}>{t.estado}</span><div className="flex items-center gap-1.5"><button type="button" onClick={() => setEditar(t)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Pencil size={13} /> {canManage ? 'Editar' : 'Ver'}</button>{canSupervise && <button type="button" onClick={() => borrarUno(t)} title="Eliminar ticket" aria-label={`Eliminar ${t.numero}`} className="rounded-lg border border-rose-200 p-2 text-rose-500 hover:bg-rose-50"><Trash2 size={14} /></button>}</div></div>
+            </div>
+          </article>
+        ))}
+      </section>
       {editar && (
         <ModalEditar
           ticket={editar}
@@ -499,6 +392,9 @@ function TabBandeja({ canManage, canSupervise }) {
   const [origen, setOrigen] = useState(''); // '', 'interno', 'externo'
   const { data: todos = [], isLoading } = useTickets(q.trim() ? { q } : {});
   const { data: tecnicos = [] } = useTecnicos(true);
+  const { data: sinTicket = [], isLoading: cargandoSinTicket, isError: errorSinTicket } = useCorreosSinTicket();
+  const asociarCorreo = useReasociarCorreo();
+  const [destinosCorreo, setDestinosCorreo] = useState({});
   const derivar = useActualizarTicket();
   const eliminar = useEliminarTicket();
   const [editar, setEditar] = useState(null);
@@ -526,7 +422,7 @@ function TabBandeja({ canManage, canSupervise }) {
     if (!lista.length) return toast.info('La bandeja ya está en 0');
     if (
       !confirm(
-        `¿Descartar los ${lista.length} caso(s) de correo que se muestran? Quedarán descartados y NO volverán a cargarse (deja la bandeja en 0). Tip: reasocia primero los correos correctos a su ticket.`
+        `¿Eliminar ${lista.length} ticket(s) de correo y sus correos asociados? Esta acción elimina los tickets y los mensajes asociados, no se puede deshacer y los correos descartados no volverán a cargarse.`
       )
     )
       return;
@@ -541,7 +437,7 @@ function TabBandeja({ canManage, canSupervise }) {
       }
     }
     setVaciando(false);
-    toast.success(`Bandeja limpiada: ${ok}/${lista.length} descartado(s)`);
+    toast.success(`Tickets de correo eliminados: ${ok}/${lista.length}`);
   };
 
   const asignar = async (t, tecnico) => {
@@ -575,6 +471,24 @@ function TabBandeja({ canManage, canSupervise }) {
 
   return (
     <div className="space-y-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Correos sin ticket">
+        <h2 className="font-black text-slate-800">Correos sin ticket</h2>
+        <p className="text-xs text-slate-500">Los mensajes nuevos se conservan aquí sin generar tickets. Se muestran hasta 200 mensajes recientes.</p>
+        {cargandoSinTicket && <p className="mt-3 text-sm text-slate-500">Cargando correos…</p>}
+        {errorSinTicket && <p role="alert" className="mt-3 text-sm text-rose-700">No se pudieron cargar los correos. Verifica los permisos y vuelve a intentar.</p>}
+        {!cargandoSinTicket && !errorSinTicket && sinTicket.length === 0 && <p className="mt-3 text-sm text-slate-500">No hay mensajes sin ticket.</p>}
+        <div className="mt-3 space-y-2">{sinTicket.filter((c) => {
+          const texto = `${c.remitente_nombre || ''} ${c.remitente_email || ''} ${c.asunto || ''}`.toLowerCase();
+          return texto.includes(q.trim().toLowerCase()) && (!origen || (esCorreoInterno(c.remitente_email) ? 'interno' : 'externo') === origen);
+        }).map((c) => <details key={c.id_correo} className="rounded-xl border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-bold text-slate-800">{c.asunto || '(sin asunto)'} · {c.remitente_nombre || c.remitente_email || 'Sin remitente'} · {fechaHoraCL(c.recibido)}</summary>
+          <div className="mt-3 space-y-2 text-xs text-slate-600"><p>De: {c.remitente_email || '—'} · Para: {c.para || '—'} · CC: {c.cc || '—'}</p><p className="whitespace-pre-wrap break-words">{c.cuerpo || '(sin contenido)'}</p>{c.adjuntos && <p>Adjuntos informados: {c.adjuntos}</p>}
+            <form className="flex flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); const numeroDestino=(destinosCorreo[c.id_correo] || '').trim(); if (!numeroDestino) return; try { await asociarCorreo.mutateAsync({ idCorreo:c.id_correo, numeroDestino }); toast.success('Correo vinculado al ticket'); } catch (error) { toast.error(error.message || 'No se pudo vincular el correo'); } }}>
+              <label htmlFor={`destino-${c.id_correo}`} className="font-bold">Vincular a ticket existente</label><input id={`destino-${c.id_correo}`} value={destinosCorreo[c.id_correo] || ''} onChange={(e)=>setDestinosCorreo((v)=>({...v,[c.id_correo]:e.target.value}))} placeholder="N° de ticket" className="rounded-lg border border-slate-200 px-2 py-1.5" /><button type="submit" disabled={asociarCorreo.isPending || !(destinosCorreo[c.id_correo] || '').trim()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-40">Vincular</button>
+            </form>
+          </div>
+        </details>)}</div>
+      </section>
       {/* Barra */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
@@ -623,11 +537,10 @@ function TabBandeja({ canManage, canSupervise }) {
           <button
             onClick={vaciarBandeja}
             disabled={vaciando || !lista.length}
-            title="Descartar los casos mostrados (deja la bandeja en 0)"
+            title="Eliminar los tickets de correo mostrados y sus mensajes asociados"
             className="px-3 py-2 rounded-xl text-xs font-black border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-40 inline-flex items-center gap-1.5"
           >
-            {vaciando ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Dejar
-            en 0
+            {vaciando ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Eliminar casos de correo
           </button>
         )}
       </div>
@@ -1424,6 +1337,7 @@ function InformeCalidadModal({ numero, onClose }) {
 
 // ─── Modal editar ────────────────────────────────────────────────────────────
 function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
+  const { hasPermission } = useAuth();
   const actualizar = useActualizarTicket();
   const { data: tecnicos = [] } = useTecnicos(true);
   const { data: familias = [] } = useFamiliasStock();
@@ -1445,13 +1359,7 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
   const readOnly = !canManage;
   const [verInforme, setVerInforme] = useState(false);
 
-  // Flujo de estados + trazabilidad
-  const avanzar = useAvanzarTicket();
-  const cerrar = useCerrarTicket();
-  const { data: historial = [] } = usePvHistorial(ticket.numero);
-  const [verHist, setVerHist] = useState(false);
-  const siguiente = pvSiguienteEstado(ticket.estado);
-  const esTerminal = ticket.estado === 'Cerrado' || ticket.estado === 'Cancelado';
+  const { data: historial = [], isLoading: cargandoHistorial, isError: errorHistorial } = usePvHistorial(ticket.numero);
 
   const guardar = async () => {
     try {
@@ -1462,41 +1370,6 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
       toast.error(e.message || 'Error al actualizar');
     }
   };
-  const avanzarEstado = async () => {
-    if (!siguiente) return;
-    const nota =
-      window.prompt(
-        `Avanzar de "${ticket.estado}" → "${siguiente}".\nNota de la gestión (opcional):`
-      ) ?? '';
-    try {
-      await avanzar.mutateAsync({ numero: ticket.numero, nota });
-      toast.success(`Avanzado a ${siguiente}`);
-      onClose();
-    } catch (e) {
-      toast.error(e.message || 'No se pudo avanzar');
-    }
-  };
-  const terminar = async () => {
-    if (
-      !confirm(
-        `¿Dar por TERMINADO el ticket ${ticket.numero}?\nResultado: ${f.resultado || 'Resuelto'} (cámbialo arriba antes si corresponde).`
-      )
-    )
-      return;
-    const nota = window.prompt('Nota de cierre (opcional):') ?? '';
-    try {
-      await cerrar.mutateAsync({
-        numero: ticket.numero,
-        resultado: f.resultado || 'Resuelto',
-        nota
-      });
-      toast.success('Ticket cerrado');
-      onClose();
-    } catch (e) {
-      toast.error(e.message || 'No se pudo cerrar');
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto"
@@ -1533,91 +1406,6 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
           </button>
         </div>
         <div className="p-5 space-y-4">
-          {/* Flujo de estados + acciones + trazabilidad */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center gap-1 flex-wrap mb-2">
-              {PV_FLUJO.map((e, i) => {
-                const idxAct = PV_FLUJO.indexOf(ticket.estado);
-                const actual = ticket.estado === e;
-                const done = idxAct >= 0 && idxAct >= i;
-                return (
-                  <React.Fragment key={e}>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${actual ? 'bg-orange-500 text-white border-orange-500' : done ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white text-slate-400 border-slate-200'}`}
-                    >
-                      {e}
-                    </span>
-                    {i < PV_FLUJO.length - 1 && (
-                      <ChevronRight size={11} className="text-slate-300" />
-                    )}
-                  </React.Fragment>
-                );
-              })}
-              {ticket.estado === 'Cancelado' && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black border bg-rose-100 text-rose-700 border-rose-200">
-                  Cancelado
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {canManage && !esTerminal && siguiente && (
-                <button
-                  onClick={avanzarEstado}
-                  disabled={avanzar.isPending}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 hover:bg-slate-900 disabled:opacity-50"
-                >
-                  Siguiente: {siguiente} <ChevronRight size={13} />
-                </button>
-              )}
-              {canManage && !esTerminal && (
-                <button
-                  onClick={terminar}
-                  disabled={cerrar.isPending}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-black inline-flex items-center gap-1.5 hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <CheckCircle2 size={13} /> Dar por terminado
-                </button>
-              )}
-              {esTerminal && (
-                <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1.5">
-                  <CheckCircle2 size={14} /> {ticket.estado}
-                  {ticket.resultado ? ` · ${ticket.resultado}` : ''}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setVerHist((v) => !v)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-black inline-flex items-center gap-1.5 hover:border-slate-300"
-              >
-                <Clock size={13} /> {verHist ? 'Ocultar' : 'Ver'} trazabilidad ({historial.length})
-              </button>
-            </div>
-            {verHist && (
-              <div className="mt-3 border-t border-slate-200 pt-3 space-y-2 max-h-56 overflow-y-auto">
-                {historial.length === 0 && (
-                  <p className="text-xs text-slate-400">Sin movimientos registrados aún.</p>
-                )}
-                {historial.map((h) => (
-                  <div key={h.id} className="flex items-start gap-2 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-orange-400 mt-1 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-700">
-                        {h.estado_anterior ? `${h.estado_anterior} → ` : ''}
-                        {h.estado_nuevo}
-                        {h.resultado ? ` · ${h.resultado}` : ''}
-                      </div>
-                      <div className="text-slate-400">
-                        {fechaHoraCL(h.created_at)}
-                        {h.usuario_nombre ? ` · ${h.usuario_nombre}` : ''}
-                        {h.nota ? ` · "${h.nota}"` : ''}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {ticket.nv && (
             <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-4 py-3 text-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
@@ -1769,6 +1557,15 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
             onChange={(v) => set('observaciones', v)}
             disabled={readOnly}
           />
+          <details className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <summary className="cursor-pointer text-xs font-bold text-slate-700">Historial del ticket ({historial.length})</summary>
+            {cargandoHistorial && <p className="mt-2 text-xs text-slate-500">Cargando historial…</p>}
+            {errorHistorial && <p role="alert" className="mt-2 text-xs text-rose-700">No se pudo cargar el historial del ticket.</p>}
+            {!cargandoHistorial && !errorHistorial && historial.length === 0 && <p className="mt-2 text-xs text-slate-500">Sin movimientos registrados.</p>}
+            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">{historial.map((h) => <div key={h.id} className="border-l-2 border-orange-400 pl-2 text-xs"><p className="font-bold text-slate-700">{h.estado_anterior ? `${h.estado_anterior} → ` : ''}{h.estado_nuevo}{h.resultado ? ` · ${h.resultado}` : ''}</p><p className="text-slate-500">{fechaHoraCL(h.created_at)}{h.usuario_nombre ? ` · ${h.usuario_nombre}` : ''}{h.nota ? ` · ${h.nota}` : ''}</p></div>)}</div>
+          </details>
+          <TicketDocumentos ticketId={ticket.id} canManage={canManage} />
+          {(canManage || hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')) && <TicketRendiciones ticketId={ticket.id} canManage={canManage} canRead={hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')} />}
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-100">
           <button
@@ -1805,222 +1602,137 @@ const BASES = [
   { id: 'fecha_cierre', label: 'Fecha de cierre' }
 ];
 
+function AgendaProgramar({ fecha, onClose }) {
+  const [buscar, setBuscar] = useState('');
+  const [seleccion, setSeleccion] = useState(null);
+  const [hora, setHora] = useState('');
+  const actualizar = useActualizarTicket();
+  const habilitado = buscar.trim().length >= 2 && !seleccion;
+  const { data: opciones = [], isFetching, isError } = useTickets({ q: buscar }, { enabled: habilitado });
+  const elegir = (ticket) => { setSeleccion(ticket); setHora(String(ticket.hora_programada || '').slice(0, 5)); };
+  const guardar = async () => {
+    if (!seleccion) return;
+    try {
+      await actualizar.mutateAsync({ numero: seleccion.numero, campos: { fecha_programada: fecha, hora_programada: hora || '' } });
+      toast.success(`Visita de ${seleccion.numero} agendada`);
+      onClose();
+    } catch (error) { toast.error(error.message || 'No se pudo guardar la visita'); }
+  };
+  return <section aria-label="Agendar visita" className="mt-3 space-y-3 rounded-xl border border-orange-200 bg-orange-50/40 p-3">
+    <div className="flex items-start justify-between gap-2"><div><h4 className="text-sm font-black text-slate-800">Agendar visita</h4><p className="text-xs text-slate-500">Fecha seleccionada: {fechaCL(fecha)}</p></div><button type="button" onClick={onClose} aria-label="Cerrar formulario de agenda" className="rounded-lg p-1 text-slate-500 hover:bg-white"><X size={16} /></button></div>
+    {!seleccion && <><label className="block text-xs font-bold text-slate-600">Buscar ticket, cliente o equipo<input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Escribe al menos 2 caracteres" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
+      {isFetching && <p className="text-xs text-slate-500">Buscando tickets…</p>}
+      {isError && <p role="alert" className="text-xs text-rose-700">No se pudieron buscar los tickets.</p>}
+      {habilitado && !isFetching && !isError && !opciones.length && <p className="text-xs text-slate-500">No se encontraron tickets.</p>}
+      {habilitado && <div className="max-h-48 space-y-1 overflow-y-auto">{opciones.slice(0, 20).map((ticket) => <button type="button" key={ticket.id} onClick={() => elegir(ticket)} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-left text-xs hover:border-orange-300"><b>{ticket.numero}</b> · {ticket.cliente} · {ticket.equipo_modelo} · {ticket.estado}</button>)}</div>}
+      {opciones.length > 20 && <p className="text-xs text-slate-500">Se muestran 20 coincidencias; escribe más detalles para acotar la búsqueda.</p>}</>}
+    {seleccion && <><div className="rounded-lg bg-white p-2 text-xs text-slate-700"><b>{seleccion.numero}</b> · {seleccion.cliente} · {seleccion.estado}{seleccion.fecha_programada && <p className="mt-1 font-semibold text-amber-700">Visita actual: {fechaCL(seleccion.fecha_programada)}{seleccion.hora_programada ? ` · ${String(seleccion.hora_programada).slice(0, 5)}` : ''}. Guardar actualizará esa fecha.</p>}</div>
+      <label className="block text-xs font-bold text-slate-600">Hora de visita (opcional)<input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
+      <div className="flex flex-wrap gap-2"><button type="button" onClick={guardar} disabled={actualizar.isPending} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{actualizar.isPending ? 'Guardando…' : seleccion.fecha_programada ? 'Guardar reprogramación' : 'Guardar visita'}</button><button type="button" onClick={() => setSeleccion(null)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">Cambiar ticket</button></div>
+      <p className="text-xs text-slate-500">Al guardar se actualizan la fecha y la hora; el estado del ticket no cambia.</p></>}
+  </section>;
+}
+
 function TabCalendario({ canManage, canSupervise }) {
   const hoy = new Date();
+  const hoyStr = ymd(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   const [cursor, setCursor] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() });
-  const [base, setBase] = useState('fecha_apertura');
+  const [base, setBase] = useState('fecha_programada');
   const [tecnico, setTecnico] = useState('');
-  const [selDia, setSelDia] = useState(null);
+  const [selDia, setSelDia] = useState(hoyStr);
   const [editar, setEditar] = useState(null);
-  const { data: tickets = [] } = useTickets(tecnico ? { tecnico } : {});
+  const [agendar, setAgendar] = useState(false);
+  const diasMes = new Date(cursor.y, cursor.m + 1, 0).getDate();
+  const desde = ymd(cursor.y, cursor.m, 1);
+  const hasta = ymd(cursor.y, cursor.m, diasMes);
+  const { data: tickets = [], isLoading, isError, error, refetch, isFetching } = usePvAgenda({ desde, hasta, campo: base, tecnico });
   const { data: tecnicos = [] } = useTecnicos();
 
-  // Agrupa tickets por su fecha base (YYYY-MM-DD).
   const porDia = {};
   for (const t of tickets) {
-    const f = t[base];
-    if (!f) continue;
-    const k = String(f).slice(0, 10);
-    (porDia[k] ||= []).push(t);
+    const fecha = String(t[base] || '').slice(0, 10);
+    if (fecha >= desde && fecha <= hasta) (porDia[fecha] ||= []).push(t);
+  }
+  for (const lista of Object.values(porDia)) {
+    lista.sort((a, b) => {
+      const horaA = base === 'fecha_programada' ? (a.hora_programada || '99:99') : '';
+      const horaB = base === 'fecha_programada' ? (b.hora_programada || '99:99') : '';
+      return horaA.localeCompare(horaB) || String(a.numero || '').localeCompare(String(b.numero || ''));
+    });
   }
 
   const primero = new Date(cursor.y, cursor.m, 1);
-  const offset = (primero.getDay() + 6) % 7; // lunes = 0
-  const diasMes = new Date(cursor.y, cursor.m + 1, 0).getDate();
-  const celdas = [];
-  for (let i = 0; i < offset; i++) celdas.push(null);
-  for (let d = 1; d <= diasMes; d++) celdas.push(d);
-  while (celdas.length % 7 !== 0) celdas.push(null);
-
+  const offset = (primero.getDay() + 6) % 7;
+  const celdas = Array(offset).fill(null);
+  for (let dia = 1; dia <= diasMes; dia += 1) celdas.push(dia);
+  while (celdas.length % 7) celdas.push(null);
   const tituloMes = primero.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
-  const hoyStr = ymd(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
-  const mover = (delta) =>
-    setCursor(({ y, m }) => {
-      const nm = m + delta;
-      return { y: y + Math.floor(nm / 12), m: ((nm % 12) + 12) % 12 };
-    });
-  const irHoy = () => {
-    setCursor({ y: hoy.getFullYear(), m: hoy.getMonth() });
-    setSelDia(hoyStr);
+  const mover = (delta) => {
+    const fecha = new Date(cursor.y, cursor.m + delta, 1);
+    setCursor({ y: fecha.getFullYear(), m: fecha.getMonth() });
+    setSelDia(ymd(fecha.getFullYear(), fecha.getMonth(), 1));
   };
-
-  const ticketsSel = selDia ? porDia[selDia] || [] : [];
+  const irHoy = () => { setCursor({ y: hoy.getFullYear(), m: hoy.getMonth() }); setSelDia(hoyStr); };
+  const ticketsSel = porDia[selDia] || [];
+  const esAgenda = base === 'fecha_programada';
+  const etiqueta = esAgenda ? 'visitas agendadas' : 'tickets';
+  const fechaSeleccionada = new Date(selDia + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <div className="space-y-4">
-      {/* Controles */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => mover(-1)}
-            className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            onClick={() => mover(1)}
-            className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-          >
-            <ChevronRight size={16} />
-          </button>
-          <button
-            onClick={irHoy}
-            className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold"
-          >
-            Hoy
-          </button>
-        </div>
-        <div className="text-lg font-black text-slate-800 capitalize min-w-[160px]">
-          {tituloMes}
-        </div>
-        <div className="flex-1" />
-        <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase block">Ubicar por</label>
-          <select
-            value={base}
-            onChange={(e) => setBase(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-          >
-            {BASES.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase block">Técnico</label>
-          <select
-            value={tecnico}
-            onChange={(e) => setTecnico(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-          >
-            <option value="">Todos</option>
-            {tecnicos.map((t) => (
-              <option key={t.id} value={t.nombre}>
-                {t.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Grilla */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 overflow-x-auto">
-        <div className="min-w-[720px]">
-          <div className="grid grid-cols-7 gap-1 mb-1">
-            {WEEKDAYS.map((w) => (
-              <div
-                key={w}
-                className="text-center text-[11px] font-bold text-slate-400 uppercase py-1"
-              >
-                {w}
-              </div>
-            ))}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Mes anterior" onClick={() => mover(-1)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"><ChevronLeft size={16} /></button>
+            <button type="button" aria-label="Mes siguiente" onClick={() => mover(1)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"><ChevronRight size={16} /></button>
+            <button type="button" onClick={irHoy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Hoy</button>
           </div>
+          <div><h2 className="text-lg font-black capitalize text-slate-900">{tituloMes}</h2><p className="text-xs text-slate-500">{isLoading ? 'Cargando…' : isError ? 'Agenda no disponible' : `${tickets.length} ${etiqueta} en el mes`}</p></div>
+          <div className="flex-1" />
+          <label className="text-[10px] font-bold uppercase text-slate-500">Ubicar por
+            <select aria-label="Ubicar por" value={base} onChange={(e) => setBase(e.target.value)} className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">{BASES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select>
+          </label>
+          <label className="text-[10px] font-bold uppercase text-slate-500">Técnico
+            <select aria-label="Técnico" value={tecnico} onChange={(e) => setTecnico(e.target.value)} className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><option value="">Todos</option>{tecnicos.map((t) => <option key={t.id} value={t.nombre}>{t.nombre}</option>)}</select>
+          </label>
+          <button type="button" onClick={() => refetch()} disabled={isFetching} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 disabled:opacity-50">Actualizar</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">{esAgenda ? 'Se muestran las visitas con fecha programada. Las que aún no tienen fecha no aparecen en el calendario.' : 'Vista por fecha seleccionada; las horas corresponden únicamente a las visitas programadas.'}</p>
+      </section>
+
+      {isError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">No se pudo cargar la agenda: {error?.message || 'intenta nuevamente'}.</div>}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+        <section aria-label="Calendario mensual" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+          <div className="mb-1 grid grid-cols-7 gap-1">{WEEKDAYS.map((w) => <div key={w} className="py-1 text-center text-[10px] font-bold uppercase text-slate-400 sm:text-xs">{w}</div>)}</div>
           <div className="grid grid-cols-7 gap-1">
-            {celdas.map((d, i) => {
-              if (d === null)
-                return <div key={i} className="min-h-[92px] rounded-lg bg-slate-50/50" />;
-              const k = ymd(cursor.y, cursor.m, d);
-              const lista = porDia[k] || [];
-              const esHoy = k === hoyStr;
-              const sel = k === selDia;
-              return (
-                <button
-                  key={i}
-                  onClick={() => setSelDia(k)}
-                  className={`min-h-[92px] rounded-lg border p-1.5 text-left align-top transition-colors ${sel ? 'border-orange-400 ring-1 ring-orange-300 bg-orange-50/40' : 'border-slate-200 hover:bg-slate-50'}`}
-                >
-                  <div
-                    className={`text-xs font-bold mb-1 ${esHoy ? 'text-white bg-orange-600 rounded-full w-5 h-5 flex items-center justify-center' : 'text-slate-500'}`}
-                  >
-                    {d}
-                  </div>
-                  <div className="space-y-0.5">
-                    {lista.slice(0, 3).map((t) => (
-                      <div
-                        key={t.id}
-                        className={`truncate px-1 py-0.5 rounded text-[10px] font-semibold border ${pvEstadoCls(t.estado)}`}
-                        title={`${t.numero} · ${t.cliente}`}
-                      >
-                        {t.hora_programada ? `${t.hora_programada} ` : ''}
-                        {t.cliente}
-                      </div>
-                    ))}
-                    {lista.length > 3 && (
-                      <div className="text-[10px] text-slate-400 font-bold px-1">
-                        +{lista.length - 3} más
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
+            {celdas.map((dia, i) => {
+              if (dia === null) return <div key={`vacio-${i}`} className="min-h-14 rounded-lg bg-slate-50/60 sm:min-h-24" />;
+              const fecha = ymd(cursor.y, cursor.m, dia);
+              const lista = porDia[fecha] || [];
+              const selected = fecha === selDia;
+              return <button key={fecha} type="button" aria-label={`${fecha}: ${isLoading || isError ? 'sin información disponible' : `${lista.length} ${etiqueta}`}`} aria-pressed={selected} onClick={() => setSelDia(fecha)} className={`min-h-14 min-w-0 rounded-lg border p-1 text-left align-top transition-colors sm:min-h-24 sm:p-2 ${selected ? 'border-orange-400 bg-orange-50 ring-1 ring-orange-200' : 'border-slate-200 hover:bg-slate-50'}`}>
+                <div className="flex items-center justify-between gap-1"><span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${fecha === hoyStr ? 'bg-orange-600 text-white' : 'text-slate-600'}`}>{dia}</span>{lista.length > 0 && !isError && <span className="rounded-full bg-orange-100 px-1.5 text-[10px] font-black text-orange-700">{lista.length}</span>}</div>
+                <div className="mt-1 hidden space-y-1 lg:block">{lista.slice(0, 2).map((t) => <div key={t.id} className={`truncate rounded border px-1 py-0.5 text-[10px] font-semibold ${pvEstadoCls(t.estado)}`} title={`${t.numero} · ${t.cliente}`}>{esAgenda && t.hora_programada ? `${String(t.hora_programada).slice(0, 5)} · ` : ''}{t.cliente}</div>)}{lista.length > 2 && <div className="text-[10px] font-bold text-slate-500">+{lista.length - 2} más</div>}</div>
+              </button>;
             })}
           </div>
-        </div>
+        </section>
+        <section aria-label="Agenda del día seleccionado" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start gap-2"><CalendarDays size={19} className="mt-0.5 shrink-0 text-orange-600" /><div><h3 className="font-black capitalize text-slate-900">{fechaSeleccionada}</h3><p className="text-xs text-slate-500">{isLoading ? 'Cargando…' : isError ? 'Sin información disponible' : `${ticketsSel.length} ${etiqueta}`}</p></div></div>
+          {canManage && esAgenda && !agendar && <button type="button" onClick={() => setAgendar(true)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white hover:bg-orange-700"><Plus size={14} /> Agendar visita</button>}
+          {canManage && esAgenda && agendar && <AgendaProgramar key={selDia} fecha={selDia} onClose={() => setAgendar(false)} />}
+          {isLoading && <p className="mt-4 text-sm text-slate-500">Cargando agenda…</p>}
+          {!isLoading && !isError && ticketsSel.length === 0 && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">{esAgenda ? 'No hay visitas agendadas para este día.' : 'No hay tickets para este día.'}</p>}
+          {!isError && <div className="mt-3 space-y-2">{ticketsSel.map((t) => <button key={t.id} type="button" onClick={() => setEditar(t)} className="w-full rounded-xl border border-slate-200 p-3 text-left hover:border-orange-300 hover:bg-orange-50/30">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-black text-orange-700">{esAgenda ? (t.hora_programada ? String(t.hora_programada).slice(0, 5) : 'Sin hora') : t.numero}</span><span className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold ${pvEstadoCls(t.estado)}`}>{t.estado}</span></div>
+            <div className="mt-1 text-sm font-black text-slate-800">{t.cliente}</div><div className="mt-1 text-xs text-slate-500">{t.numero} · {t.equipo_modelo || 'Sin equipo'} · {t.tecnico_asignado || 'Sin técnico'}</div>
+          </button>)}</div>}
+        </section>
       </div>
-
-      {/* Detalle del día */}
-      {selDia && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-          <h3 className="font-black text-slate-800 mb-3 flex items-center gap-2">
-            <CalendarDays size={17} className="text-orange-600" />
-            {new Date(selDia + 'T00:00:00').toLocaleDateString('es-CL', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric'
-            })}
-            <span className="text-sm font-semibold text-slate-400">
-              · {ticketsSel.length} ticket(s)
-            </span>
-          </h3>
-          {ticketsSel.length === 0 && (
-            <p className="text-slate-400 text-sm">Sin tickets en este día.</p>
-          )}
-          <div className="divide-y divide-slate-100">
-            {ticketsSel.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setEditar(t)}
-                className="w-full flex items-center justify-between gap-3 py-2.5 text-left hover:bg-orange-50/40 rounded-lg px-2"
-              >
-                <div className="min-w-0">
-                  <div className="font-black text-slate-800 text-sm flex items-center gap-1.5">
-                    {t.hora_programada && (
-                      <span className="text-orange-600">{t.hora_programada}</span>
-                    )}
-                    {t.numero}
-                    {t.origen === 'Correo' && <Mail size={12} className="text-sky-500" />}
-                  </div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {t.cliente} · {t.equipo_modelo} · {t.tecnico_asignado}
-                  </div>
-                </div>
-                <span
-                  className={`shrink-0 inline-block px-2 py-0.5 rounded-lg text-[11px] font-bold border ${pvEstadoCls(t.estado)}`}
-                >
-                  {t.estado}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {editar && (
-        <ModalEditar
-          ticket={editar}
-          canManage={canManage}
-          canSupervise={canSupervise}
-          onClose={() => setEditar(null)}
-        />
-      )}
+      {editar && <ModalEditar ticket={editar} canManage={canManage} canSupervise={canSupervise} onClose={() => setEditar(null)} />}
     </div>
   );
 }
-
 // ─── Dashboard ───────────────────────────────────────────────────────────────
 function TabDashboard() {
   const { data: d, isLoading } = usePvDashboard();
@@ -2283,6 +1995,7 @@ function Sel({ label, value, onChange, options, req, disabled, allowFree }) {
         {req && <span className="text-orange-500"> *</span>}
       </label>
       <select
+        aria-label={label}
         value={known ? value : '__free__'}
         onChange={(e) => onChange(e.target.value === '__free__' ? '' : e.target.value)}
         disabled={disabled}

@@ -24,6 +24,7 @@ import { signedUrls } from '../../lib/storageUrl';
 import { downloadRendicionExcel, downloadRendicionPDF } from '../../lib/exportRendicion';
 import { cleanHumanText, hasRealLetters, TIPOS_FONDO } from '../../lib/rendicionValidation';
 import { rendicionesAdmin } from '../../services/rendicionesService';
+import RendicionesApkPanel from './RendicionesApkPanel';
 import './Rendiciones.css';
 import './RendicionesExtras.css';
 
@@ -281,6 +282,12 @@ export default function Rendiciones() {
           <RefreshCw size={17} className={loading ? 'spin' : ''} /> Actualizar
         </button>
       </header>
+      {canManage && <button type="button" onClick={async () => {
+        try {
+          const resultado = await rendicionesAdmin.reintentarAvisos();
+          toast.success(`Avisos reenviados: ${resultado.enviados}. Pendientes: ${resultado.pendientes}.`);
+        } catch (error) { toast.error(error.message || 'No fue posible revisar los avisos pendientes.'); }
+      }}>Reintentar avisos pendientes a Oscar</button>}
       <section className="ra-metrics">
         <article>
           <WalletCards />
@@ -349,6 +356,7 @@ export default function Rendiciones() {
 
       {canManage && (
         <>
+          <RendicionesApkPanel />
           <section className="ra-public-access">
             <div className="ra-public-access-icon">
               <Globe2 />
@@ -682,7 +690,7 @@ export default function Rendiciones() {
                       ? 'Descargar PDF'
                       : 'Completa primero el bloque 01'
                   }
-                  onClick={() => downloadRendicionPDF(detail)}
+                  onClick={() => downloadRendicionPDF(detail).catch((error) => toast.error(error.message || 'No se pudo generar el PDF.'))}
                 >
                   <Download size={16} /> PDF
                 </button>
@@ -693,11 +701,11 @@ export default function Rendiciones() {
                       ? 'Descargar Excel'
                       : 'Completa primero el bloque 01'
                   }
-                  onClick={() => downloadRendicionExcel(detail)}
+                  onClick={() => downloadRendicionExcel(detail).catch((error) => toast.error(error.message || 'No se pudo generar el Excel.'))}
                 >
                   <FileSpreadsheet size={16} /> Excel
                 </button>
-                <button className="close" onClick={() => setDetail(null)}>
+                <button type="button" className="close" aria-label="Cerrar detalle de rendición" onClick={() => setDetail(null)}>
                   <X />
                 </button>
               </div>

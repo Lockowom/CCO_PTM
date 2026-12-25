@@ -1,0 +1,28 @@
+-- Fixture sintético para Postgres aislado; no ejecutar en producción.
+create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth; create schema private; create schema storage;
+grant usage on schema public,auth,private,storage to authenticated,service_role;
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+create function auth.role() returns text language sql stable as $$select current_setting('test.role',true)$$;
+create table auth.users(id uuid primary key,email text);
+create table public.tms_usuarios(id uuid primary key,auth_uid uuid,nombre text,rol text,activo boolean);
+insert into auth.users values ('00000000-0000-4000-8000-000000000001','admin@sistema.com'),('00000000-0000-4000-8000-000000000002','otro@example.invalid');
+insert into public.tms_usuarios values ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','Admin','ADMIN',true),('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002','Oscar Leiva','ADMIN',true);
+create function private.is_admin() returns boolean language sql stable as $$select coalesce(current_setting('test.admin',true),'off')='on'$$;
+create function public.usuario_tiene_algun_permiso(text[]) returns boolean language sql stable as $$select coalesce(current_setting('test.perm',true),'off')='on'$$;
+create table public.tms_postventa_tickets(id uuid primary key default gen_random_uuid(),numero text,conversation_id text,created_at timestamptz default now(),updated_at timestamptz default now());
+create table public.tms_postventa_correos(id uuid primary key default gen_random_uuid(),id_correo text unique,conversation_id text,ticket_id uuid references public.tms_postventa_tickets(id),remitente_nombre text,remitente_email text,para text,cc text,asunto text,cuerpo text,adjuntos text,recibido timestamptz,created_at timestamptz default now());
+alter table public.tms_postventa_correos enable row level security;
+grant select on public.tms_postventa_correos to authenticated;
+create table public.tms_postventa_descartados(id_correo text primary key,motivo text,descartado_por uuid,descartado_por_nombre text);
+create table public.rendiciones(id uuid primary key default gen_random_uuid(),folio bigint,solicitante_tecnico_nombre text);
+create table public.notificacion(id bigint generated always as identity primary key,canal text not null,destinatario_id uuid,titulo text not null,mensaje text,payload jsonb,estado text default 'pendiente');
+alter table public.notificacion enable row level security;
+grant select on public.notificacion to authenticated;
+grant select on public.tms_usuarios to authenticated;
+create policy notif_select on public.notificacion for select to authenticated using (true);
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+alter table storage.objects enable row level security;
+grant select,insert,delete on storage.objects to authenticated;
+insert into public.tms_postventa_tickets(id,numero,conversation_id) values ('20000000-0000-4000-8000-000000000001','TKT-1','conversation-existing');

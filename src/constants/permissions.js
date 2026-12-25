@@ -155,7 +155,8 @@ export const ROUTE_PERMISSIONS = {
     'view_api',
     'manage_api',
     'view_rendiciones',
-    'manage_rendiciones'
+    'manage_rendiciones',
+    'use_rendiciones_app'
   ],
   '/admin/users': ['manage_users', 'view_users'],
   '/admin/access': ['view_users', 'manage_users'],

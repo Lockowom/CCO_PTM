@@ -70,8 +70,17 @@ const WarehousePDA = () => {
     descripcion: ''
   });
   const [putawayCount, setPutawayCount] = useState(0);
+  const [scanFeedback, setScanFeedback] = useState(null);
+  const [putawayBurst, setPutawayBurst] = useState(false);
 
   const inputRef = useRef(null);
+  const feedbackTimerRef = useRef(null);
+
+  const triggerFeedback = (kind) => {
+    setScanFeedback({ kind, seq: Date.now() });
+    clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => setScanFeedback(null), 500);
+  };
 
   useEffect(() => {
     // Auto-focus para scanners láser
@@ -140,6 +149,7 @@ const WarehousePDA = () => {
           .limit(1);
         if (error) throw error;
         hapticSuccess();
+        triggerFeedback('ok');
         setPutawayData((prev) => ({ ...prev, ubicacion: val }));
         setPutawayStep('SCAN_SKU');
         toast.success(`Ubicación: ${val}`);
@@ -147,18 +157,21 @@ const WarehousePDA = () => {
         // Caída de red a mitad → dejar seguir en modo offline.
         if (esErrorDeRed(err)) {
           hapticSuccess();
+          triggerFeedback('ok');
           setPutawayData((prev) => ({ ...prev, ubicacion: val }));
           setPutawayStep('SCAN_SKU');
           toast.warning(`Ubicación: ${val} (sin validar, offline)`);
           return;
         }
         hapticError();
+        triggerFeedback('error');
         toast.error('Error validando ubicación');
       }
     } else if (putawayStep === 'SCAN_SKU') {
       // Offline: sin catálogo → se acepta el código con descripción "por validar".
       if (!online) {
         hapticSuccess();
+        triggerFeedback('ok');
         setPutawayData((prev) => ({ ...prev, codigo: val, descripcion: 'Por validar (offline)' }));
         setPutawayStep('CONFIRM');
         toast.success(`Producto: ${val} (offline)`);
@@ -174,10 +187,12 @@ const WarehousePDA = () => {
         if (error) throw error;
         if (!data) {
           hapticError();
+          triggerFeedback('error');
           toast.error('SKU no encontrado en matriz de códigos');
           return;
         }
         hapticSuccess();
+        triggerFeedback('ok');
         setPutawayData((prev) => ({
           ...prev,
           codigo: data.codigo_producto,
@@ -188,6 +203,7 @@ const WarehousePDA = () => {
       } catch (err) {
         if (esErrorDeRed(err)) {
           hapticSuccess();
+          triggerFeedback('ok');
           setPutawayData((prev) => ({
             ...prev,
             codigo: val,
@@ -198,6 +214,7 @@ const WarehousePDA = () => {
           return;
         }
         hapticError();
+        triggerFeedback('error');
         toast.error('Error buscando producto');
       }
     }
@@ -258,6 +275,8 @@ const WarehousePDA = () => {
       if (error) throw error;
       if (Number(data?.guardados) !== 1) throw new Error('Supabase no confirmó la ubicación');
       toast.success('Producto ubicado correctamente');
+      setPutawayBurst(true);
+      setTimeout(() => setPutawayBurst(false), 700);
       avanzar();
     } catch (err) {
       toast.dismiss('putaway-save');
@@ -268,6 +287,7 @@ const WarehousePDA = () => {
         return;
       }
       hapticError();
+      triggerFeedback('error');
       toast.error('Error al ubicar: ' + (err.message || 'Error desconocido'));
     }
   };
@@ -329,13 +349,13 @@ const WarehousePDA = () => {
 
         {/* Banner offline: se PUEDE seguir trabajando (queda en cola local) */}
         {!online && (
-          <div className="bg-rose-600 text-white text-xs font-bold px-3 py-2 flex items-center gap-2">
+          <div className="anim-slide-down bg-rose-600 text-white text-xs font-bold px-3 py-2 flex items-center gap-2">
             <WifiOff size={14} className="shrink-0" />
             Sin conexión: puedes seguir, las operaciones se guardan y se subirán al reconectar.
           </div>
         )}
         {online && pending > 0 && (
-          <div className="bg-amber-500 text-white text-xs font-bold px-3 py-2 flex items-center justify-between gap-2">
+          <div className="anim-slide-down bg-amber-500 text-white text-xs font-bold px-3 py-2 flex items-center justify-between gap-2">
             <span className="flex items-center gap-2">
               <UploadCloud size={14} className="shrink-0" /> {pending} operación(es) por subir…
             </span>
@@ -417,7 +437,12 @@ const WarehousePDA = () => {
             )}
             {!online && <WifiOff size={13} className="text-rose-400" />}
             <Archive size={14} className="text-emerald-400" />
-            <span className="text-xs text-emerald-400 font-bold">Ubicados: {putawayCount}</span>
+            <span
+              key={putawayCount}
+              className="pda-count-bump text-xs text-emerald-400 font-bold"
+            >
+              Ubicados: {putawayCount}
+            </span>
           </div>
         </div>
 
@@ -426,19 +451,23 @@ const WarehousePDA = () => {
           {steps.map((step, idx) => (
             <React.Fragment key={step}>
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${
                   idx + 1 < currentStepIdx
                     ? 'bg-emerald-500 text-white'
                     : idx + 1 === currentStepIdx
-                      ? 'bg-emerald-400 text-black ring-2 ring-emerald-300'
+                      ? 'bg-emerald-400 text-black ring-2 ring-emerald-300 pda-step-ring'
                       : 'bg-slate-700 text-slate-500'
                 }`}
               >
-                {idx + 1 < currentStepIdx ? <CheckCircle size={14} /> : idx + 1}
+                {idx + 1 < currentStepIdx ? (
+                  <CheckCircle size={14} className="anim-pop" />
+                ) : (
+                  idx + 1
+                )}
               </div>
               {idx < steps.length - 1 && (
                 <div
-                  className={`flex-1 h-1 rounded ${idx + 1 < currentStepIdx ? 'bg-emerald-500' : 'bg-slate-700'}`}
+                  className={`flex-1 h-1 rounded transition-colors duration-300 ${idx + 1 < currentStepIdx ? 'bg-emerald-500' : 'bg-slate-700'}`}
                 />
               )}
             </React.Fragment>
@@ -446,14 +475,32 @@ const WarehousePDA = () => {
         </div>
 
         {/* Step Content */}
-        <div className="flex-1 p-4 flex flex-col gap-4">
+        <div className="relative flex-1 p-4 flex flex-col gap-4">
+          {putawayBurst && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
+            >
+              <div className="relative flex items-center justify-center">
+                <span className="pda-burst-ring absolute w-28 h-28 rounded-full border-4 border-emerald-400" />
+                <div className="anim-pop flex flex-col items-center gap-1 rounded-2xl bg-emerald-500/95 px-6 py-4 text-black shadow-2xl">
+                  <CheckCircle size={36} strokeWidth={2.5} />
+                  <span className="text-sm font-black tracking-wide">UBICADO</span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* STEP 1: SCAN LOCATION */}
           {putawayStep === 'SCAN_LOC' && (
             <div
               key="s1"
               className="anim-fade-up flex-1 flex flex-col items-center justify-center gap-4"
             >
-              <MapPin size={48} className="text-emerald-400" />
+              <div className="pda-scan-reticle">
+                <span className="pda-laser-sweep" aria-hidden="true" />
+                <MapPin size={46} className="text-emerald-400 pda-float" />
+              </div>
               <h2 className="text-2xl font-black text-emerald-400">ESCANEAR UBICACIÓN</h2>
               <p className="text-slate-500 text-sm text-center">
                 Escanee o escriba la ubicación destino
@@ -469,13 +516,16 @@ const WarehousePDA = () => {
               key="s2"
               className="anim-fade-up flex-1 flex flex-col items-center justify-center gap-4"
             >
-              <div className="bg-slate-800 rounded-xl p-3 w-full">
+              <div className="anim-scale-in bg-slate-800 rounded-xl p-3 w-full border border-emerald-500/25">
                 <label className="text-[10px] text-slate-500 uppercase">
                   Ubicación seleccionada
                 </label>
                 <div className="text-2xl font-black text-emerald-400">{putawayData.ubicacion}</div>
               </div>
-              <Package size={48} className="text-emerald-400 mt-4" />
+              <div className="pda-scan-reticle mt-3">
+                <span className="pda-laser-sweep" aria-hidden="true" />
+                <Package size={46} className="text-emerald-400 pda-float" />
+              </div>
               <h2 className="text-2xl font-black text-emerald-400">ESCANEAR PRODUCTO</h2>
               <p className="text-slate-500 text-sm text-center">
                 Escanee el código del producto (SKU)
@@ -490,7 +540,7 @@ const WarehousePDA = () => {
                 {PUTAWAY_COPY.confirm}
               </h2>
 
-              <div className="bg-slate-800 rounded-xl p-4 space-y-3">
+              <div className="anim-scale-in bg-slate-800 rounded-xl p-4 space-y-3 border border-slate-700/80">
                 <div>
                   <label className="text-[10px] text-slate-500 uppercase">Ubicación</label>
                   <div className="text-2xl font-black text-emerald-400">
@@ -517,13 +567,13 @@ const WarehousePDA = () => {
               <div className="flex gap-3 mt-auto">
                 <button
                   onClick={() => setPutawayStep(PUTAWAY_STEPS[1])}
-                  className="flex-1 bg-slate-700 text-white py-4 rounded-xl font-bold text-base sm:text-lg active:bg-slate-600 min-h-[44px]"
+                  className="pda-press flex-1 bg-slate-700 text-white py-4 rounded-xl font-bold text-base sm:text-lg active:bg-slate-600 min-h-[44px]"
                 >
                   ATRÁS
                 </button>
                 <button
                   onClick={confirmPutaway}
-                  className="flex-1 bg-emerald-500 text-black py-4 rounded-xl font-bold text-base sm:text-lg active:bg-emerald-400 animate-pulse min-h-[44px]"
+                  className="pda-press flex-1 bg-emerald-500 text-black py-4 rounded-xl font-bold text-base sm:text-lg active:bg-emerald-400 shadow-lg shadow-emerald-500/25 min-h-[44px]"
                 >
                   CONFIRMAR
                 </button>
@@ -535,7 +585,16 @@ const WarehousePDA = () => {
         {/* Scanner Input + Camera Button (steps 1 & 2 only) */}
         {(putawayStep === 'SCAN_LOC' || putawayStep === 'SCAN_SKU') && (
           <form onSubmit={handleScan} className="p-2 bg-slate-900 border-t border-slate-700">
-            <div className="flex gap-2">
+            <div
+              key={scanFeedback?.seq || 'idle'}
+              className={`flex gap-2 ${
+                scanFeedback?.kind === 'error'
+                  ? 'pda-shake'
+                  : scanFeedback?.kind === 'ok'
+                    ? 'pda-flash-ok rounded-lg'
+                    : ''
+              }`}
+            >
               <div className="relative flex-1">
                 <Scan
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500"
@@ -546,7 +605,7 @@ const WarehousePDA = () => {
                   type="text"
                   value={scannedValue}
                   onChange={(e) => setScannedValue(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-600 rounded-lg py-3 pl-10 text-white font-bold outline-none focus:border-emerald-400 min-h-[44px]"
+                  className="w-full bg-slate-800 border border-slate-600 rounded-lg py-3 pl-10 text-white font-bold outline-none focus:border-emerald-400 transition-colors min-h-[44px]"
                   placeholder={
                     putawayStep === 'SCAN_LOC' ? 'Escanear ubicación...' : 'Escanear producto...'
                   }
@@ -558,7 +617,7 @@ const WarehousePDA = () => {
                   type="button"
                   onClick={openCameraScanner}
                   disabled={isScanning}
-                  className="px-4 min-w-[44px] min-h-[44px] bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-lg flex items-center justify-center gap-1 font-bold text-sm disabled:opacity-50 transition-colors"
+                  className="pda-press px-4 min-w-[44px] min-h-[44px] bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-lg flex items-center justify-center gap-1 font-bold text-sm disabled:opacity-50 transition-colors"
                 >
                   <Camera size={20} />
                 </button>
@@ -599,9 +658,9 @@ const WarehousePDA = () => {
 const MenuButton = ({ icon, label, color, onClick }) => (
   <button
     onClick={onClick}
-    className={`${color} text-slate-900 p-4 sm:p-6 rounded-2xl shadow-lg active:scale-95 transition-transform flex flex-col items-center justify-center gap-2 sm:gap-3 h-32 sm:h-40 min-h-[44px]`}
+    className={`pda-press group ${color} text-slate-900 p-4 sm:p-6 rounded-2xl shadow-lg flex flex-col items-center justify-center gap-2 sm:gap-3 h-32 sm:h-40 min-h-[44px]`}
   >
-    {icon}
+    <span className="transition-transform duration-200 group-active:scale-110">{icon}</span>
     <span className="font-bold text-xs sm:text-sm tracking-wide text-center leading-tight">
       {label}
     </span>

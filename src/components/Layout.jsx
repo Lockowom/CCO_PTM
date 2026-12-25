@@ -24,7 +24,13 @@ const Layout = ({ children }) => {
   });
   const useShellV2 = shellRuntime === 'v2';
   const moduleRuntime = resolveModuleUiRuntime(location.pathname, isFeatureFlagEnabled);
-  const content = <ModuleUiBoundary runtime={moduleRuntime}>{children}</ModuleUiBoundary>;
+  const content = (
+    <ModuleUiBoundary runtime={moduleRuntime}>
+      <div key={location.pathname} className="anim-route-enter">
+        {children}
+      </div>
+    </ModuleUiBoundary>
+  );
 
   // Sistema de Notificaciones en Tiempo Real (con throttle para uploads masivos)
   useEffect(() => {

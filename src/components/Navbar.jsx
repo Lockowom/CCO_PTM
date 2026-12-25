@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import SystemBadge from './SystemBadge';
 import BrandStatusPill from './BrandStatusPill';
 import { useAuth } from '../context/AuthContext';
+import { puedeVerCorreosPostventa } from '../domain/access/postventaMailAccess';
 import { useConfig } from '../context/ConfigContext';
 import { useSyncQueueCount } from '../hooks/useSyncQueueCount';
 import {
@@ -131,6 +132,12 @@ const Navbar = () => {
   const canAccessRoute = (path, sectionId) => {
     const [base, query] = String(path).split('?');
     if (base === '/inventory/indicadores' && user?.auth_uid !== INVENTORY_INDICATORS_OWNER_UID)
+      return false;
+    if (
+      base === '/postventa/tickets' &&
+      new URLSearchParams(query || '').get('tab') === 'bandeja' &&
+      !puedeVerCorreosPostventa(user)
+    )
       return false;
     if (base === '/panel/rutas') return puedeVerCoordinacionRutas(user, hasPermission, roles);
     if (esAdmin) return true;
