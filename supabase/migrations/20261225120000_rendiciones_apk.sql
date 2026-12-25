@@ -17,17 +17,30 @@
 begin;
 
 -- ---------------------------------------------------------------------------
--- 1. Permiso
+-- 1. Permiso (otorgado automáticamente a ADMIN)
 -- ---------------------------------------------------------------------------
 insert into public.tms_permisos (id, nombre, modulo)
 values ('use_rendiciones_app', 'Rendiciones - usar APK de rendiciones', 'Administracion')
 on conflict (id) do update set nombre = excluded.nombre, modulo = excluded.modulo;
+
+update public.tms_roles
+set permisos_json = coalesce(permisos_json, '[]'::jsonb) || '["use_rendiciones_app"]'::jsonb
+where id = 'ADMIN'
+  and not (coalesce(permisos_json, '[]'::jsonb) @> '["use_rendiciones_app"]'::jsonb);
 
 insert into iam.permissions (codigo, recurso, accion, descripcion, grupo, es_sistema)
 values ('use_rendiciones_app', 'rendiciones', 'create', 'Enviar rendiciones desde la APK', 'Administracion', true)
 on conflict (codigo) do update
 set recurso = excluded.recurso, accion = excluded.accion,
     descripcion = excluded.descripcion, grupo = excluded.grupo;
+
+insert into iam.role_permissions (role_id, permission_id)
+select r.id, p.id
+from iam.roles r
+cross join iam.permissions p
+where r.codigo = 'ADMIN'
+  and p.codigo = 'use_rendiciones_app'
+on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. Esquema
@@ -36,6 +49,23 @@ alter table public.tms_postventa_tecnicos
   add column if not exists usuario_id uuid references public.tms_usuarios(id) on delete set null;
 create unique index if not exists tms_postventa_tecnicos_usuario_uidx
   on public.tms_postventa_tecnicos (usuario_id) where usuario_id is not null;
+
+-- Auto-vincular técnicos existentes cuyo nombre coincida de forma única con un usuario activo de CCO.
+update public.tms_postventa_tecnicos t
+set usuario_id = u.id
+from (
+  select lower(btrim(nombre)) as norm, min(id::text)::uuid as id
+  from public.tms_usuarios
+  where activo is true
+  group by lower(btrim(nombre))
+  having count(*) = 1
+) u
+where t.usuario_id is null
+  and lower(btrim(t.nombre)) = u.norm
+  and lower(btrim(t.nombre)) <> 'sin asignar'
+  and not exists (
+    select 1 from public.tms_postventa_tecnicos t2 where t2.usuario_id = u.id
+  );
 
 alter table public.rendicion_public_links
   add column if not exists es_app boolean not null default false;
@@ -56,10 +86,16 @@ create index if not exists rendiciones_creado_por_usuario_idx
 -- 3. Contexto del usuario de la APK
 -- ---------------------------------------------------------------------------
 create or replace function public._rendicion_app_contexto()
-returns table (usuario_id uuid, usuario_nombre text, tecnico_id uuid, tecnico_nombre text)
+returns table (
+  usuario_id uuid,
+  usuario_nombre text,
+  tecnico_id uuid,
+  tecnico_nombre text,
+  puede_elegir_tecnico boolean
+)
 language plpgsql stable security definer set search_path = public
 as $$
-declare v_user record; v_tec record;
+declare v_user record; v_tec record; v_es_admin boolean;
 begin
   select u.id, u.nombre into v_user
   from public.tms_usuarios u
@@ -68,17 +104,18 @@ begin
   if v_user.id is null then
     raise exception 'Usuario no habilitado' using errcode = '42501';
   end if;
-  if not coalesce(public.usuario_tiene_algun_permiso(array['use_rendiciones_app']), false) then
+  v_es_admin := coalesce(public.usuario_tiene_algun_permiso(array['manage_rendiciones']), false);
+  if not v_es_admin and not coalesce(public.usuario_tiene_algun_permiso(array['use_rendiciones_app']), false) then
     raise exception 'Sin permiso para usar la APK de rendiciones' using errcode = '42501';
   end if;
   select t.id, t.nombre into v_tec
   from public.tms_postventa_tecnicos t
   where t.usuario_id = v_user.id and t.activo and lower(btrim(t.nombre)) <> 'sin asignar'
   limit 1;
-  if v_tec.id is null then
+  if v_tec.id is null and not v_es_admin then
     raise exception 'Tu usuario no está vinculado a un técnico de Postventa' using errcode = '42501';
   end if;
-  return query select v_user.id, v_user.nombre::text, v_tec.id, v_tec.nombre::text;
+  return query select v_user.id, v_user.nombre::text, v_tec.id, v_tec.nombre::text, (v_tec.id is null and v_es_admin);
 end $$;
 revoke all on function public._rendicion_app_contexto() from public, anon, authenticated;
 
@@ -93,7 +130,7 @@ begin
   if p_name !~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|heic|heif)$' then
     return false;
   end if;
-  if not coalesce(public.usuario_tiene_algun_permiso(array['use_rendiciones_app']), false) then
+  if not coalesce(public.usuario_tiene_algun_permiso(array['use_rendiciones_app', 'manage_rendiciones']), false) then
     return false;
   end if;
   select u.id into v_user from public.tms_usuarios u
@@ -128,9 +165,17 @@ begin
   select activo into v_link from public.rendicion_public_links where es_app limit 1;
   return jsonb_build_object(
     'usuario', jsonb_build_object('id', v_ctx.usuario_id, 'nombre', v_ctx.usuario_nombre),
-    'tecnico', jsonb_build_object('id', v_ctx.tecnico_id, 'nombre', v_ctx.tecnico_nombre),
+    'tecnico', case when v_ctx.tecnico_id is not null
+      then jsonb_build_object('id', v_ctx.tecnico_id, 'nombre', v_ctx.tecnico_nombre)
+      else null end,
+    'puede_elegir_tecnico', v_ctx.puede_elegir_tecnico,
     'envios_habilitados', coalesce(v_link.activo, false),
     'catalogs', jsonb_build_object(
+      'tecnicos', case when v_ctx.puede_elegir_tecnico then coalesce((
+        select jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre) order by t.orden, t.nombre)
+        from public.tms_postventa_tecnicos t
+        where t.activo and lower(btrim(t.nombre)) <> 'sin asignar'
+      ), '[]'::jsonb) else '[]'::jsonb end,
       'categorias', coalesce((select jsonb_agg(jsonb_build_object('codigo', c.codigo, 'nombre', c.nombre) order by c.nombre)
                               from public.rendicion_categorias c where c.activo), '[]'::jsonb),
       'subcategorias', coalesce((select jsonb_agg(jsonb_build_object('codigo', s.codigo, 'nombre', s.nombre) order by s.nombre)
@@ -153,6 +198,7 @@ declare
   v_recent integer;
   v_result jsonb;
   v_payload jsonb;
+  v_tecnico_id text;
 begin
   select * into v_ctx from public._rendicion_app_contexto();
   if jsonb_typeof(p_payload) is distinct from 'object' then
@@ -168,9 +214,18 @@ begin
     raise exception 'Demasiados envios en la última hora. Intenta más tarde';
   end if;
 
-  -- El técnico lo determina la sesión, nunca el cliente.
+  -- Para técnicos vinculados la identidad siempre viene de la sesión;
+  -- solo un administrador sin técnico propio puede indicar solicitante_tecnico_id.
+  v_tecnico_id := case
+    when v_ctx.tecnico_id is not null then v_ctx.tecnico_id::text
+    else nullif(btrim(coalesce(p_payload ->> 'solicitante_tecnico_id', '')), '')
+  end;
+  if v_tecnico_id is null then
+    raise exception 'Tecnico no registrado en Postventa';
+  end if;
+
   v_payload := jsonb_build_object(
-    'solicitante_tecnico_id', v_ctx.tecnico_id::text,
+    'solicitante_tecnico_id', v_tecnico_id,
     'items', coalesce(p_payload -> 'items', '[]'::jsonb)
   );
   v_result := public.crear_rendicion_publica(

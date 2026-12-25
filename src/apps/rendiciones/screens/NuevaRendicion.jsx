@@ -13,11 +13,17 @@ import { enviarRendicion, friendlyError } from '../rendicionesAppService';
 const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
 
 export default function NuevaRendicion({ context, online, onBack, onCreated }) {
+  const [selectedTecnicoId, setSelectedTecnicoId] = useState(() => context.tecnico?.id || '');
   const [items, setItems] = useState(() => [emptyRendicionItem()]);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
-  const catalogs = context.catalogs || { categorias: [], subcategorias: [], relaciones: [] };
+  const catalogs = context.catalogs || {
+    tecnicos: [],
+    categorias: [],
+    subcategorias: [],
+    relaciones: []
+  };
 
   const subcategories = useMemo(() => {
     const byCode = Object.fromEntries((catalogs.subcategorias || []).map((s) => [s.codigo, s]));
@@ -92,8 +98,9 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
       monto: Number(item.monto)
     }));
 
+    const tecnicoId = context.tecnico?.id || selectedTecnicoId;
     const found = validateRendicion({
-      solicitante_tecnico_id: context.tecnico?.id || '',
+      solicitante_tecnico_id: tecnicoId,
       items: normalizedItems.map(({ photos: _p, ...rest }) => rest)
     });
     setErrors(found);
@@ -104,7 +111,10 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
 
     setBusy(true);
     try {
-      const result = await enviarRendicion({ items: normalizedItems });
+      const result = await enviarRendicion({
+        solicitante_tecnico_id: tecnicoId,
+        items: normalizedItems
+      });
       onCreated(result);
     } catch (e) {
       toast.error(friendlyError(e));
@@ -148,10 +158,28 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
               <span className="ra-step-num">01</span> Datos del técnico
             </h3>
             <p className="ra-step-sub">Responsable de la rendición</p>
-            <div className="ra-readonly-box">
-              <span>{context.tecnico?.nombre || context.usuario?.nombre}</span>
-              <span className="ra-readonly-tag">Cuenta CCO</span>
-            </div>
+            {context.puede_elegir_tecnico ? (
+              <label>
+                <span>Técnico Postventa *</span>
+                <select
+                  value={selectedTecnicoId}
+                  onChange={(e) => setSelectedTecnicoId(e.target.value)}
+                >
+                  <option value="">Selecciona un técnico…</option>
+                  {(catalogs.tecnicos || []).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nombre}
+                    </option>
+                  ))}
+                </select>
+                {fieldError('solicitante_tecnico_id')}
+              </label>
+            ) : (
+              <div className="ra-readonly-box">
+                <span>{context.tecnico?.nombre || context.usuario?.nombre}</span>
+                <span className="ra-readonly-tag">Cuenta CCO</span>
+              </div>
+            )}
           </section>
 
           <section className="ra-card">

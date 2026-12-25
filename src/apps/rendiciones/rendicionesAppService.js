@@ -100,6 +100,7 @@ export const rendicionesApp = {
  */
 export async function enviarRendicion(form, api = rendicionesApp) {
   const payload = {
+    ...(form.solicitante_tecnico_id ? { solicitante_tecnico_id: form.solicitante_tecnico_id } : {}),
     items: form.items.map(({ photos: _photos, ...item }) => ({ ...item }))
   };
   const report = await api.crear(payload);
