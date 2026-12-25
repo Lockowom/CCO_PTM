@@ -80,13 +80,13 @@ function SelectorSesion({ onHome, onPick }) {
         <button
           onClick={nueva}
           disabled={crear.isPending}
-          className="w-full flex items-center justify-center gap-2 bg-amber-600 text-black font-black py-3 rounded-xl active:scale-95 transition-transform disabled:opacity-50"
+          className="pda-press w-full flex items-center justify-center gap-2 bg-amber-600 text-black font-black py-3 rounded-xl disabled:opacity-50"
         >
           <Plus size={18} /> NUEVA SESIÓN
         </button>
         <button
           onClick={() => onPick({ id: null, nombre: 'Sin sesión', estado: 'abierta' })}
-          className="w-full text-amber-400 text-xs font-bold py-2 border border-amber-900 rounded-xl active:scale-95 transition-transform"
+          className="pda-press w-full text-amber-400 text-xs font-bold py-2 border border-amber-900 rounded-xl"
         >
           CONTAR SIN SESIÓN
         </button>
@@ -98,12 +98,12 @@ function SelectorSesion({ onHome, onPick }) {
         {!isLoading && sesiones.length === 0 && (
           <div className="text-slate-600 text-sm">No hay sesiones aún.</div>
         )}
-        <div className="space-y-2">
+        <div className="anim-stagger space-y-2">
           {sesiones.map((s) => (
             <button
               key={s.id}
               onClick={() => onPick(s)}
-              className={`w-full text-left p-3 rounded-xl border flex items-center justify-between gap-2 active:scale-95 transition-transform ${s.estado === 'abierta' ? 'bg-slate-900 border-amber-900' : 'bg-slate-950 border-slate-800 opacity-70'}`}
+              className={`pda-press w-full text-left p-3 rounded-xl border flex items-center justify-between gap-2 ${s.estado === 'abierta' ? 'bg-slate-900 border-amber-900' : 'bg-slate-950 border-slate-800 opacity-70'}`}
             >
               <div className="min-w-0">
                 <div className="font-bold text-amber-200 truncate">{s.nombre}</div>

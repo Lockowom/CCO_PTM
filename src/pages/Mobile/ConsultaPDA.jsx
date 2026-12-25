@@ -237,8 +237,11 @@ const ConsultaPDA = ({ onHome }) => {
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         {grupos === null && (
-          <div className="flex flex-col items-center justify-center h-full text-center gap-3 text-slate-600">
-            <Search size={40} />
+          <div className="anim-fade-up flex flex-col items-center justify-center h-full text-center gap-4 text-slate-400">
+            <div className="pda-scan-reticle pda-scan-reticle-blue">
+              <span className="pda-laser-sweep" aria-hidden="true" />
+              <Search size={40} className="text-blue-400 pda-float" />
+            </div>
             <p className="text-sm">Escanea o escribe para consultar ubicaciones</p>
           </div>
         )}

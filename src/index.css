@@ -488,6 +488,206 @@ html.is-native body {
   animation: pda-shimmer 1.4s infinite;
 }
 
+/* ---- Animaciones WMS móvil (logística 60fps, solo transform/opacity) ---- */
+@keyframes pda-laser {
+  0%,
+  100% {
+    transform: translateY(-28px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(28px);
+    opacity: 1;
+  }
+}
+
+@keyframes pda-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pda-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-7px);
+  }
+  36% {
+    transform: translateX(7px);
+  }
+  54% {
+    transform: translateX(-5px);
+  }
+  72% {
+    transform: translateX(5px);
+  }
+  88% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes pda-flash-ok {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes pda-step-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes pda-count-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pda-burst-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes pda-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cco-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-route-enter {
+  animation: cco-route-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-slide-down {
+  animation: pda-slide-down 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pda-press {
+  transition:
+    transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.16s ease,
+    box-shadow 0.16s ease;
+  will-change: transform;
+}
+.pda-press:active {
+  transform: scale(0.94);
+  filter: brightness(1.06);
+}
+
+.pda-shake {
+  animation: pda-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.pda-flash-ok {
+  animation: pda-flash-ok 0.5s ease-out both;
+}
+
+.pda-step-ring {
+  animation: pda-step-ring 1.8s ease-in-out infinite;
+}
+
+.pda-count-bump {
+  display: inline-block;
+  animation: pda-count-bump 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.pda-float {
+  animation: pda-float 2.6s ease-in-out infinite;
+}
+
+/* Visor de escáner con 4 esquinas + línea láser */
+.pda-scan-reticle {
+  --reticle-color: #34d399;
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.12) 0%, transparent 72%);
+}
+.pda-scan-reticle-blue {
+  --reticle-color: #60a5fa;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.14) 0%, transparent 72%);
+}
+.pda-scan-reticle::before,
+.pda-scan-reticle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  border: 2.5px solid var(--reticle-color);
+  mask:
+    linear-gradient(#000 0 0) top left / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) top right / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) bottom left / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) bottom right / 22px 22px no-repeat;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top left / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) top right / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) bottom left / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) bottom right / 22px 22px no-repeat;
+}
+.pda-laser-sweep {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--reticle-color);
+  box-shadow: 0 0 10px var(--reticle-color);
+  animation: pda-laser 1.9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.pda-burst-ring {
+  animation: pda-burst-ring 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Status pill del branding (BRANDING-001 V1 §25): ping sutil del punto de estado. */
 @keyframes brand-status-ping {
   0% {
@@ -510,7 +710,16 @@ html.is-native body {
   .anim-scale-in,
   .anim-pop,
   .anim-slide-in,
-  .anim-stagger > * {
+  .anim-slide-down,
+  .anim-route-enter,
+  .anim-stagger > *,
+  .pda-shake,
+  .pda-flash-ok,
+  .pda-step-ring,
+  .pda-count-bump,
+  .pda-float,
+  .pda-laser-sweep,
+  .pda-burst-ring {
     animation: none !important;
   }
   .pda-skeleton::after,
