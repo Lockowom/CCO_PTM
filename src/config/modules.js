@@ -338,6 +338,7 @@ export const APP_PERMISSIONS = [
       { id: 'manage_api', label: 'API · Crear/revocar claves' },
       { id: 'view_rendiciones', label: 'Rendiciones · Ver y exportar' },
       { id: 'manage_rendiciones', label: 'Rendiciones · Administrar enlaces y catálogos' },
+      { id: 'use_rendiciones_app', label: 'Rendiciones · Usar APK de rendiciones' },
       { id: 'manage_cleanup', label: 'Limpieza de Datos' }
     ]
   }

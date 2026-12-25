@@ -139,3 +139,6 @@ out
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Build de la APK independiente de Rendiciones
+dist-rendiciones/
