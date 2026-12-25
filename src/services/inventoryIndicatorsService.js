@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 
 export const INVENTORY_INDICATORS_OWNER_UID = 'c12e2286-9619-445e-afe4-e9aefc51996c';
@@ -59,5 +59,35 @@ export function useInventoryIndicators() {
     queryFn: fetchInventoryIndicators,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false
+  });
+}
+
+async function fetchSnapshotEstado() {
+  const { data, error } = await supabase.rpc('bi_inv_snapshot_estado');
+  if (error) throw error;
+  return data;
+}
+
+export function useSnapshotEstado() {
+  return useQuery({
+    queryKey: ['inventory-private-snapshot-estado'],
+    queryFn: fetchSnapshotEstado,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false
+  });
+}
+
+export function useToggleSnapshotDiario() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (activo) => {
+      const { data, error } = await supabase.rpc('bi_inv_snapshot_toggle', { p_activo: activo });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (next) => {
+      queryClient.setQueryData(['inventory-private-snapshot-estado'], next);
+      queryClient.invalidateQueries({ queryKey: ['inventory-private-indicators'] });
+    }
   });
 }

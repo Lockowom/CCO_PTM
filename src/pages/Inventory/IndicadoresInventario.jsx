@@ -7,14 +7,19 @@ import {
   Clock3,
   Database,
   PackageX,
+  Pause,
+  Play,
   RefreshCw,
   ShieldCheck,
   TrendingDown
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import {
   INVENTORY_INDICATORS_OWNER_UID,
-  useInventoryIndicators
+  useInventoryIndicators,
+  useSnapshotEstado,
+  useToggleSnapshotDiario
 } from '../../services/inventoryIndicatorsService';
 
 const number = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
@@ -103,6 +108,82 @@ function LoadingState() {
   );
 }
 
+function SnapshotDiarioCard() {
+  const { data: snap, isLoading } = useSnapshotEstado();
+  const toggle = useToggleSnapshotDiario();
+
+  const activo = Boolean(snap?.activo);
+
+  const handleToggle = async () => {
+    const next = !activo;
+    const msg = next
+      ? '¿Iniciar el conteo diario de días sin stock desde hoy? Se tomará la primera fotografía del stock ahora mismo y luego una automática cada madrugada.'
+      : '¿Pausar el conteo diario de días sin stock? Los días ya registrados se conservarán intactos.';
+    if (!window.confirm(msg)) return;
+    try {
+      const res = await toggle.mutateAsync(next);
+      if (next) {
+        const filas = res?.captura_inmediata?.filas;
+        toast.success(
+          `Conteo diario iniciado${filas ? ` (${number.format(filas)} SKUs fotografiados hoy)` : ''}.`
+        );
+      } else {
+        toast.info('Conteo diario pausado.');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'No se pudo actualizar el estado del conteo diario.');
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
+              Conteo diario de días sin stock
+            </p>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+                activo
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                  : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${activo ? 'bg-emerald-500' : 'bg-slate-400'}`}
+              />
+              {isLoading ? 'Consultando…' : activo ? 'Activo · Contando' : 'En pausa (sin iniciar)'}
+            </span>
+          </div>
+          <p className="mt-1 text-xs font-semibold text-slate-600">
+            {activo
+              ? `Iniciado el ${formatDate(snap?.iniciado_en)} · ${number.format(snap?.dias_acumulados || 0)} día(s) acumulado(s)${snap?.ultimo_snapshot ? ` · Última foto: ${formatDate(snap.ultimo_snapshot)} (${number.format(snap?.ultima_cantidad || 0)} SKUs)` : ''}.`
+              : 'Cuando llegue el día oficial, presiona "Iniciar conteo diario" para tomar la primera foto y acumular los días sin stock automáticamente cada día.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleToggle}
+          disabled={isLoading || toggle.isPending}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black transition disabled:opacity-50 ${
+            activo
+              ? 'border border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-700'
+              : 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
+          }`}
+        >
+          {activo ? <Pause size={15} /> : <Play size={15} />}
+          {toggle.isPending
+            ? 'Guardando…'
+            : activo
+              ? 'Pausar conteo diario'
+              : 'Iniciar conteo diario'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function IndicatorsDashboard() {
   const { data, isLoading, isError, error, refetch, isFetching } = useInventoryIndicators();
 
@@ -185,6 +266,8 @@ function IndicatorsDashboard() {
           </div>
         </div>
       </div>
+
+      <SnapshotDiarioCard />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard
