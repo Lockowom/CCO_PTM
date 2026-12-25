@@ -118,6 +118,12 @@ export default function MisRendiciones({ context, online, onNew, onOpen, onLogou
                     <span>{r.items} gasto(s)</span>
                     <span>·</span>
                     <span>{r.fotos} foto(s)</span>
+                    {r.ticket_numero && (
+                      <>
+                        <span>·</span>
+                        <span style={{ color: '#3730a3', fontWeight: 700 }}>{r.ticket_numero}</span>
+                      </>
+                    )}
                   </div>
                 </button>
               </li>

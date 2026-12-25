@@ -211,6 +211,9 @@ export default function RendicionPublica() {
     solicitante_tecnico_id: '',
     items: [emptyRendicionItem()]
   });
+  const searchParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const prefillTecnico = searchParams.get('tecnico') || '';
+  const linkedTicketNumero = searchParams.get('ticket') || '';
 
   useEffect(() => {
     document.title = 'Rendición de gastos · PTM';
@@ -221,9 +224,19 @@ export default function RendicionPublica() {
         .then((result) => {
           setCatalogs(result.catalogs);
           setLinkName(result.link?.nombre || 'Rendición de gastos');
+          if (prefillTecnico && Array.isArray(result.catalogs?.tecnicos)) {
+            const match = result.catalogs.tecnicos.find(
+              (t) => String(t.nombre || '').trim().toLowerCase() === prefillTecnico.trim().toLowerCase()
+            );
+            if (match) {
+              setForm((curr) =>
+                curr.solicitante_tecnico_id ? curr : { ...curr, solicitante_tecnico_id: match.id }
+              );
+            }
+          }
         })
         .catch((e) => setLoadError(e.message));
-  }, [token, reportId]);
+  }, [token, reportId, prefillTecnico]);
 
   const subcategories = useMemo(() => {
     const byCode = Object.fromEntries((catalogs?.subcategorias || []).map((s) => [s.codigo, s]));
@@ -322,6 +335,20 @@ export default function RendicionPublica() {
       if (failed)
         toast.warning(`La rendición fue creada, pero ${failed} foto(s) no pudieron subirse.`);
       const basePath = token ? `/rendiciones/${token}` : '/rendiciones';
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage(
+            {
+              type: 'CCO_RENDICION_CREADA',
+              rendicion_id: result.report.id,
+              folio: result.report.folio
+            },
+            window.location.origin
+          );
+        } catch {
+          // ignore cross-origin postMessage errors
+        }
+      }
       setSuccess({
         folio: result.report.folio,
         total: result.report.total,
@@ -350,7 +377,10 @@ export default function RendicionPublica() {
         <div>
           <span>Formulario público protegido</span>
           <h1>Rendición de gastos</h1>
-          <p>{linkName}</p>
+          <p>
+            {linkName}
+            {linkedTicketNumero ? ` · Se asociará al ticket ${linkedTicketNumero}` : ''}
+          </p>
         </div>
         <div className="rp-security">
           <ShieldCheck size={20} /> Fotos privadas

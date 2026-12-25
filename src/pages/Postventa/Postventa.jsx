@@ -1565,7 +1565,15 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">{historial.map((h) => <div key={h.id} className="border-l-2 border-orange-400 pl-2 text-xs"><p className="font-bold text-slate-700">{h.estado_anterior ? `${h.estado_anterior} → ` : ''}{h.estado_nuevo}{h.resultado ? ` · ${h.resultado}` : ''}</p><p className="text-slate-500">{fechaHoraCL(h.created_at)}{h.usuario_nombre ? ` · ${h.usuario_nombre}` : ''}{h.nota ? ` · ${h.nota}` : ''}</p></div>)}</div>
           </details>
           <TicketDocumentos ticketId={ticket.id} canManage={canManage} />
-          {(canManage || hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')) && <TicketRendiciones ticketId={ticket.id} canManage={canManage} canRead={hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')} />}
+          {(canManage || hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')) && (
+            <TicketRendiciones
+              ticketId={ticket.id}
+              ticketNumero={ticket.numero}
+              tecnicoNombre={f.tecnico_asignado || ticket.tecnico_asignado}
+              canManage={canManage}
+              canRead={hasPermission('view_rendiciones') || hasPermission('manage_rendiciones')}
+            />
+          )}
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-100">
           <button

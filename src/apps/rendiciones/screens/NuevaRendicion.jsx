@@ -14,10 +14,12 @@ const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
 
 export default function NuevaRendicion({ context, online, onBack, onCreated }) {
   const [selectedTecnicoId, setSelectedTecnicoId] = useState(() => context.tecnico?.id || '');
+  const [selectedTicketId, setSelectedTicketId] = useState('');
   const [items, setItems] = useState(() => [emptyRendicionItem()]);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
+  const tickets = useMemo(() => (Array.isArray(context.tickets) ? context.tickets : []), [context.tickets]);
   const catalogs = context.catalogs || {
     tecnicos: [],
     categorias: [],
@@ -113,6 +115,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
     try {
       const result = await enviarRendicion({
         solicitante_tecnico_id: tecnicoId,
+        ...(selectedTicketId ? { ticket_id: selectedTicketId } : {}),
         items: normalizedItems
       });
       onCreated(result);
@@ -157,7 +160,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
             <h3 className="ra-step-title">
               <span className="ra-step-num">01</span> Datos del técnico
             </h3>
-            <p className="ra-step-sub">Responsable de la rendición</p>
+            <p className="ra-step-sub">Responsable y visita asociada</p>
             {context.puede_elegir_tecnico ? (
               <label>
                 <span>Técnico Postventa *</span>
@@ -179,6 +182,29 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
                 <span>{context.tecnico?.nombre || context.usuario?.nombre}</span>
                 <span className="ra-readonly-tag">Cuenta CCO</span>
               </div>
+            )}
+
+            {tickets.length > 0 && (
+              <label style={{ marginTop: 12, display: 'block' }}>
+                <span>Ticket / Visita Postventa (opcional)</span>
+                <select
+                  value={selectedTicketId}
+                  onChange={(e) => setSelectedTicketId(e.target.value)}
+                >
+                  <option value="">Sin ticket asociado</option>
+                  {tickets.map((tk) => {
+                    const fecha = tk.fecha_programada
+                      ? ` · ${new Date(`${tk.fecha_programada}T12:00:00`).toLocaleDateString('es-CL')}${tk.hora_programada ? ` ${tk.hora_programada}` : ''}`
+                      : '';
+                    return (
+                      <option key={tk.id} value={tk.id}>
+                        {tk.numero} · {tk.cliente}
+                        {fecha}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
             )}
           </section>
 

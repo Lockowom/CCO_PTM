@@ -27,6 +27,12 @@ export default function RendicionEnviada({ report, failed, onNew, onView, onList
             <small>Folio</small>
             <strong>{report.folio}</strong>
             {report.total != null && <div className="ra-folio-total">Total: {money(report.total)}</div>}
+            {report.ticket_numero && (
+              <div className="ra-folio-total" style={{ marginTop: 6, color: '#3730a3', fontWeight: 700 }}>
+                Vinculada al ticket {report.ticket_numero}
+                {report.ticket_cliente ? ` · ${report.ticket_cliente}` : ''}
+              </div>
+            )}
           </div>
           {failed > 0 && (
             <p className="ra-error">

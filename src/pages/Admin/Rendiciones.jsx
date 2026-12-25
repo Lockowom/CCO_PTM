@@ -527,6 +527,26 @@ export default function Rendiciones() {
                 <tr key={r.id} onClick={() => openDetail(r.id)}>
                   <td>
                     <b>{r.folio}</b>
+                    {Array.isArray(r.tickets) && r.tickets.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                        {r.tickets.map((tk) => (
+                          <span
+                            key={tk.id}
+                            title={tk.cliente || tk.numero}
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: 999,
+                              background: '#eef2ff',
+                              color: '#3730a3'
+                            }}
+                          >
+                            {tk.numero}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </td>
                   <td>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</td>
                   <td>{r.responsable_nombre}</td>

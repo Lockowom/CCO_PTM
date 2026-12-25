@@ -19,7 +19,8 @@ const KNOWN_PREFIXES = [
   'Rendición no encontrada',
   'Evidencia inválida',
   'La evidencia no fue subida',
-  'Se alcanzó el máximo'
+  'Se alcanzó el máximo',
+  'Ticket de Postventa'
 ];
 
 export function friendlyError(error) {
@@ -101,6 +102,7 @@ export const rendicionesApp = {
 export async function enviarRendicion(form, api = rendicionesApp) {
   const payload = {
     ...(form.solicitante_tecnico_id ? { solicitante_tecnico_id: form.solicitante_tecnico_id } : {}),
+    ...(form.ticket_id ? { ticket_id: form.ticket_id } : {}),
     items: form.items.map(({ photos: _photos, ...item }) => ({ ...item }))
   };
   const report = await api.crear(payload);
