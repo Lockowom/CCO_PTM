@@ -3,6 +3,7 @@ import { Toaster, toast } from 'sonner';
 import { supabase } from '../../supabase';
 import { nivelAAL, factoresVerificados } from '../../services/securityService';
 import { rendicionesApp, friendlyError, isAccessError } from './rendicionesAppService';
+import { initRendicionesOTA } from './otaUpdater';
 import { useOnlineStatus } from './useOnlineStatus';
 import LoginScreen, { MfaScreen } from './screens/LoginScreen';
 import MisRendiciones from './screens/MisRendiciones';
@@ -32,6 +33,11 @@ export default function RendicionesApp() {
   const [context, setContext] = useState(null);
   const [contextError, setContextError] = useState('');
   const [screen, setScreen] = useState({ name: 'lista' });
+  const [otaStatus, setOtaStatus] = useState(null);
+
+  useEffect(() => {
+    initRendicionesOTA(setOtaStatus);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session || null));
@@ -141,6 +147,13 @@ export default function RendicionesApp() {
 
   return (
     <div className="ra-root">
+      {otaStatus && (
+        <div className="ra-offline" style={{ background: '#0c1d38' }} role="status">
+          {otaStatus.phase === 'applying'
+            ? `Aplicando actualización v${otaStatus.version}…`
+            : `Descargando actualización v${otaStatus.version}…`}
+        </div>
+      )}
       {!online && (
         <div className="ra-offline" role="status">
           Sin internet · Los envíos se habilitan al recuperar la conexión

@@ -34,6 +34,7 @@
     "start": "node server.js",
     "deploy": "node deploy.js",
     "deploy:mobile": "node scripts/deploy_mobile.js",
+    "deploy:rendiciones": "node scripts/deploy_rendiciones.js",
     "update:traspasos": "node scripts/update_traspasos.mjs",
     "pretest": "node scripts/generate_architecture_catalog.mjs",
     "test": "vitest run",

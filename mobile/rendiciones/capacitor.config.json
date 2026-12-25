@@ -4,5 +4,16 @@
   "webDir": "../../dist-rendiciones",
   "android": {
     "path": "../../android-rendiciones"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appId": "com.cco.rendiciones",
+      "defaultChannel": "production",
+      "allowSetDefaultChannel": true,
+      "updateUrl": "https://vtrtyzbgpsvqwbfoudaf.supabase.co/functions/v1/ota-updates",
+      "statsUrl": "https://vtrtyzbgpsvqwbfoudaf.supabase.co/functions/v1/ota-updates",
+      "channelUrl": "https://vtrtyzbgpsvqwbfoudaf.supabase.co/functions/v1/ota-updates"
+    }
   }
 }

@@ -3,6 +3,7 @@ import { KeyRound } from 'lucide-react';
 import { supabase } from '../../../supabase';
 import { verificarTOTP } from '../../../services/securityService';
 import { friendlyError } from '../rendicionesAppService';
+import { APP_VERSION } from '../otaUpdater';
 
 function LoginCard({ subtitle, children }) {
   return (
@@ -17,7 +18,7 @@ function LoginCard({ subtitle, children }) {
           <h1>CCO Rendiciones</h1>
           <p className="ra-login-sub">{subtitle}</p>
           {children}
-          <p className="ra-login-foot">Acceso seguro CCO</p>
+          <p className="ra-login-foot">Acceso seguro CCO · v{APP_VERSION}</p>
         </div>
       </section>
     </main>

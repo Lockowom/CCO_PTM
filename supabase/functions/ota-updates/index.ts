@@ -1,7 +1,11 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const APP_ID = 'com.cco.wms';
+const ALLOWED_APPS = new Set(['com.cco.wms', 'com.cco.rendiciones']);
+const RELEASE_TAG_PREFIX: Record<string, string> = {
+  'com.cco.wms': 'ota-v',
+  'com.cco.rendiciones': 'rendiciones-ota-v'
+};
 const CHANNELS = new Set(['production', 'beta']);
 // El plugin genera un UUID aleatorio persistido por Android Keystore. Aceptar
 // solo esa forma evita que un endpoint público se use para llenar la tabla con
@@ -54,7 +58,7 @@ const compareVersions = (left: unknown, right: unknown) => {
 const validDevice = (body: Record<string, unknown>) => {
   const appId = clean(body.app_id, 100);
   const deviceId = clean(body.device_id, 160);
-  return appId === APP_ID && DEVICE_RE.test(deviceId) ? { appId, deviceId } : null;
+  return ALLOWED_APPS.has(appId) && DEVICE_RE.test(deviceId) ? { appId, deviceId } : null;
 };
 
 Deno.serve(async (req) => {
@@ -84,7 +88,7 @@ Deno.serve(async (req) => {
         const { data: registered } = await service
           .from('mobile_ota_devices')
           .select('channel')
-          .eq('app_id', APP_ID)
+          .eq('app_id', identity.appId)
           .eq('device_id', identity.deviceId)
           .maybeSingle();
         // El servidor es autoritativo. Un dispositivo nuevo entra siempre a
@@ -95,7 +99,7 @@ Deno.serve(async (req) => {
         const version = clean(body.version_name, 80);
         await service.from('mobile_ota_devices').upsert(
           {
-            app_id: APP_ID,
+            app_id: identity.appId,
             device_id: identity.deviceId,
             channel,
             current_version: VERSION_RE.test(version) ? version : null,
@@ -116,7 +120,7 @@ Deno.serve(async (req) => {
               : {};
           await service.from('mobile_ota_events').upsert(
             {
-              app_id: APP_ID,
+              app_id: identity.appId,
               device_id: identity.deviceId,
               action,
               version: VERSION_RE.test(version) ? version : null,
@@ -137,7 +141,7 @@ Deno.serve(async (req) => {
     const { data: registeredDevice } = await service
       .from('mobile_ota_devices')
       .select('channel')
-      .eq('app_id', APP_ID)
+      .eq('app_id', identity.appId)
       .eq('device_id', identity.deviceId)
       .maybeSingle();
     const channel = CHANNELS.has(clean(registeredDevice?.channel, 20))
@@ -159,7 +163,7 @@ Deno.serve(async (req) => {
       compareVersions(nativeVersion, currentVersion) > 0 ? nativeVersion : currentVersion;
     await service.from('mobile_ota_devices').upsert(
       {
-        app_id: APP_ID,
+        app_id: identity.appId,
         device_id: identity.deviceId,
         channel,
         current_version: VERSION_RE.test(currentVersion) ? currentVersion : null,
@@ -176,7 +180,7 @@ Deno.serve(async (req) => {
     const { data: channelRow, error: channelError } = await service
       .from('mobile_ota_channels')
       .select('bundle_id')
-      .eq('app_id', APP_ID)
+      .eq('app_id', identity.appId)
       .eq('channel', channel)
       .maybeSingle();
     if (channelError) throw channelError;
@@ -206,8 +210,8 @@ Deno.serve(async (req) => {
       version: bundle.version,
       url: bundle.download_url,
       checksum: bundle.checksum_sha256,
-      comment: bundle.notes || `CCO ${bundle.version}`,
-      link: `https://github.com/Lockowom/CCO_PTM/releases/tag/ota-v${bundle.version}`
+      comment: bundle.notes || `${identity.appId} ${bundle.version}`,
+      link: `https://github.com/Lockowom/CCO_PTM/releases/tag/${RELEASE_TAG_PREFIX[identity.appId] || 'ota-v'}${bundle.version}`
     });
   } catch (error) {
     console.error('ota-updates', error);
