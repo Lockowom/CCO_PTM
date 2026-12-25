@@ -83,6 +83,12 @@ export const rendicionesAdmin = {
       p_unidad: item.unidad || null,
       p_tecnico: item.tecnico || null,
       p_activo: item.activo ?? true
+    }),
+  tecnicosApp: () => rpc('rendicion_admin_tecnicos_app'),
+  vincularTecnico: (tecnicoId, usuarioId) =>
+    rpc('rendicion_admin_vincular_tecnico', {
+      p_tecnico_id: tecnicoId,
+      p_usuario_id: usuarioId || null
     })
 };
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rendiciones CCO</string>
+    <string name="title_activity_main">Rendiciones CCO</string>
+    <string name="package_name">com.cco.rendiciones</string>
+    <string name="custom_url_scheme">com.cco.rendiciones</string>
+</resources>

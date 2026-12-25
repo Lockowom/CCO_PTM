@@ -1,0 +1,8 @@
+{
+  "appId": "com.cco.rendiciones",
+  "appName": "Rendiciones CCO",
+  "webDir": "../../dist-rendiciones",
+  "android": {
+    "path": "../../android-rendiciones"
+  }
+}

@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useState } from 'react';
+import { FileText, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { rendicionesApp, friendlyError } from '../rendicionesAppService';
+
+const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
+
+export default function MisRendiciones({ context, online, onNew, onOpen, onLogout }) {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await rendicionesApp.misRendiciones(50);
+      setItems(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <main className="ra-shell">
+      <header className="ra-header">
+        <div className="ra-header-brand">
+          <img src="./logo-ptm.png" alt="PTM" />
+          <div>
+            <h1>Mis rendiciones</h1>
+            <p className="ra-muted">{context.tecnico?.nombre || context.usuario?.nombre}</p>
+          </div>
+        </div>
+        <div className="ra-header-actions">
+          <button
+            type="button"
+            className="ra-icon-btn"
+            onClick={load}
+            disabled={loading || !online}
+            aria-label="Actualizar"
+          >
+            <RefreshCw size={18} className={loading ? 'ra-spin' : ''} />
+          </button>
+          <button
+            type="button"
+            className="ra-icon-btn"
+            onClick={onLogout}
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={18} />
+          </button>
+        </div>
+      </header>
+
+      {!context.envios_habilitados && (
+        <div className="ra-banner-warn" role="alert">
+          Los envíos desde la APK están deshabilitados temporalmente por administración.
+        </div>
+      )}
+
+      {error && (
+        <section className="ra-card ra-status">
+          <p className="ra-error">{error}</p>
+          <button type="button" className="ra-btn" onClick={load} disabled={!online}>
+            Reintentar
+          </button>
+        </section>
+      )}
+
+      {!error && items === null && (
+        <section className="ra-center ra-inline-loading">
+          <span className="ra-spinner" />
+          <p className="ra-muted">Cargando rendiciones…</p>
+        </section>
+      )}
+
+      {!error && items && items.length === 0 && (
+        <section className="ra-card ra-empty">
+          <FileText size={32} />
+          <h2>Sin rendiciones todavía</h2>
+          <p className="ra-muted">Presiona el botón de abajo para registrar tu primera rendición.</p>
+        </section>
+      )}
+
+      {!error && items && items.length > 0 && (
+        <ul className="ra-list">
+          {items.map((r) => (
+            <li key={r.id}>
+              <button type="button" className="ra-list-item" onClick={() => onOpen(r.id)}>
+                <div className="ra-list-top">
+                  <strong>{r.folio_texto}</strong>
+                  <span className={`ra-badge ${r.cabecera_completa ? 'ra-badge-ok' : 'ra-badge-pending'}`}>
+                    {r.estado}
+                  </span>
+                </div>
+                <div className="ra-list-mid">
+                  <span>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</span>
+                  <strong>{money(r.total)}</strong>
+                </div>
+                <div className="ra-list-meta">
+                  <span>{r.items} gasto(s)</span>
+                  <span>·</span>
+                  <span>{r.fotos} foto(s)</span>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="ra-fab-bar">
+        <button
+          type="button"
+          className="ra-btn ra-btn-fab"
+          onClick={onNew}
+          disabled={!context.envios_habilitados}
+        >
+          <Plus size={20} /> Nueva rendición
+        </button>
+      </div>
+    </main>
+  );
+}

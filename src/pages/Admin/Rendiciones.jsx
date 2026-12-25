@@ -24,6 +24,7 @@ import { signedUrls } from '../../lib/storageUrl';
 import { downloadRendicionExcel, downloadRendicionPDF } from '../../lib/exportRendicion';
 import { cleanHumanText, hasRealLetters, TIPOS_FONDO } from '../../lib/rendicionValidation';
 import { rendicionesAdmin } from '../../services/rendicionesService';
+import RendicionesApkPanel from './RendicionesApkPanel';
 import './Rendiciones.css';
 import './RendicionesExtras.css';
 
@@ -355,6 +356,7 @@ export default function Rendiciones() {
 
       {canManage && (
         <>
+          <RendicionesApkPanel />
           <section className="ra-public-access">
             <div className="ra-public-access-icon">
               <Globe2 />
