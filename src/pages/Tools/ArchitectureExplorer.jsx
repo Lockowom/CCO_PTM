@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -25,7 +25,6 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import catalog from '../../data/ccoArchitecture.generated.json';
 
 const KIND_META = {
   module: { label: 'Módulo', icon: Boxes, tone: 'bg-orange-50 text-orange-700 border-orange-200' },
@@ -315,7 +314,50 @@ function NodeDetail({ node, incoming, outgoing, nodeById, onSelect, onClose, onN
   );
 }
 
+let cachedCatalog = null;
+
 export default function ArchitectureExplorer({ onOpenFlow }) {
+  const [catalog, setCatalog] = useState(cachedCatalog);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (cachedCatalog) return;
+    let alive = true;
+    fetch('/data/ccoArchitecture.generated.json')
+      .then((res) => {
+        if (!res.ok) throw new Error('No se pudo cargar el catálogo de arquitectura.');
+        return res.json();
+      })
+      .then((data) => {
+        cachedCatalog = data;
+        if (alive) setCatalog(data);
+      })
+      .catch((err) => {
+        if (alive) setError(err?.message || 'Error cargando catálogo.');
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6 text-center">
+        <p className="text-sm font-bold text-rose-600">{error}</p>
+      </div>
+    );
+  }
+  if (!catalog) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6 text-sm font-bold text-slate-500">
+        Cargando catálogo de arquitectura CCO…
+      </div>
+    );
+  }
+  return <ArchitectureExplorerView catalog={catalog} onOpenFlow={onOpenFlow} />;
+}
+
+function ArchitectureExplorerView({ catalog, onOpenFlow }) {
   const navigate = useNavigate();
   const [view, setView] = useState('overview');
   const [moduleId, setModuleId] = useState('all');
@@ -323,7 +365,10 @@ export default function ArchitectureExplorer({ onOpenFlow }) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
 
-  const nodeById = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), []);
+  const nodeById = useMemo(
+    () => new Map(catalog.nodes.map((node) => [node.id, node])),
+    [catalog]
+  );
   const incomingById = useMemo(() => {
     const map = new Map();
     for (const edge of catalog.connections) {
@@ -332,7 +377,7 @@ export default function ArchitectureExplorer({ onOpenFlow }) {
       map.set(edge.to, list);
     }
     return map;
-  }, []);
+  }, [catalog]);
   const outgoingById = useMemo(() => {
     const map = new Map();
     for (const edge of catalog.connections) {
@@ -341,7 +386,7 @@ export default function ArchitectureExplorer({ onOpenFlow }) {
       map.set(edge.from, list);
     }
     return map;
-  }, []);
+  }, [catalog]);
 
   const modules = useMemo(
     () => MODULE_ORDER.map((id) => nodeById.get(`module:${id}`)).filter(Boolean),

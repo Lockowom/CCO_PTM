@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const OUTPUT = path.join(SRC, 'data', 'ccoArchitecture.generated.json');
+const PUBLIC_OUTPUT = path.join(ROOT, 'public', 'data', 'ccoArchitecture.generated.json');
 
 const { APP_MODULES, APP_ROUTES } = await import(
   `${pathToFileURL(path.join(SRC, 'config', 'modules.js')).href}?catalog=${Date.now()}`
@@ -675,6 +676,10 @@ catalog.meta.fingerprint = crypto
 
 const output = `${JSON.stringify(catalog, null, 2)}\n`;
 if (!fs.existsSync(OUTPUT) || read(OUTPUT) !== output) fs.writeFileSync(OUTPUT, output, 'utf8');
+const publicOutput = JSON.stringify(catalog);
+fs.mkdirSync(path.dirname(PUBLIC_OUTPUT), { recursive: true });
+if (!fs.existsSync(PUBLIC_OUTPUT) || read(PUBLIC_OUTPUT) !== publicOutput)
+  fs.writeFileSync(PUBLIC_OUTPUT, publicOutput, 'utf8');
 
 console.log(
   `Arquitectura CCO: ${nodes.length} elementos, ${connections.length} conexiones, ${catalog.meta.totals.function} funciones (${catalog.meta.fingerprint})`
