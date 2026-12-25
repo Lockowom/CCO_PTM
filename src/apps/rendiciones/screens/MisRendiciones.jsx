@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpCircle, FileText, LogOut, Plus, RefreshCw } from 'lucide-react';
 import { rendicionesApp, friendlyError } from '../rendicionesAppService';
+import { APP_VERSION, getInstalledVersion } from '../otaUpdater';
 
 const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
 
-export default function MisRendiciones({ context, online, onNew, onOpen, onLogout }) {
+export default function MisRendiciones({ context, online, onNew, onOpen, onLogout, onCheckUpdate }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(APP_VERSION);
+
+  useEffect(() => {
+    getInstalledVersion().then(setVersion);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -130,6 +136,20 @@ export default function MisRendiciones({ context, online, onNew, onOpen, onLogou
             ))}
           </ul>
         )}
+
+        <div className="ra-version-bar">
+          <span>CCO Rendiciones · v{version}</span>
+          {onCheckUpdate && (
+            <button
+              type="button"
+              className="ra-version-btn"
+              onClick={onCheckUpdate}
+              disabled={!online}
+            >
+              <ArrowUpCircle size={14} /> Buscar actualización
+            </button>
+          )}
+        </div>
 
         <div className="ra-fab-bar">
           <button

@@ -1,6 +1,6 @@
 {
   "name": "cco-rendiciones-mobile",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Contenedor Capacitor independiente para la APK Rendiciones CCO (comparte node_modules del repositorio raíz).",
   "dependencies": {

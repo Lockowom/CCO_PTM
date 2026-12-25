@@ -3,7 +3,12 @@ import { Toaster, toast } from 'sonner';
 import { supabase } from '../../supabase';
 import { nivelAAL, factoresVerificados } from '../../services/securityService';
 import { rendicionesApp, friendlyError, isAccessError } from './rendicionesAppService';
-import { initRendicionesOTA } from './otaUpdater';
+import {
+  applyRendicionesUpdate,
+  checkRendicionesOTA,
+  initRendicionesOTA
+} from './otaUpdater';
+import RendicionesUpdateOverlay from './RendicionesUpdateOverlay';
 import { useOnlineStatus } from './useOnlineStatus';
 import LoginScreen, { MfaScreen } from './screens/LoginScreen';
 import MisRendiciones from './screens/MisRendiciones';
@@ -141,25 +146,20 @@ export default function RendicionesApp() {
         onNew={() => setScreen({ name: 'nueva' })}
         onOpen={(id) => setScreen({ name: 'detalle', id })}
         onLogout={logout}
+        onCheckUpdate={() => checkRendicionesOTA(setOtaStatus, { manual: true })}
       />
     );
   }
 
   return (
     <div className="ra-root">
-      {otaStatus && (
-        <div className="ra-offline" style={{ background: '#0c1d38' }} role="status">
-          {otaStatus.phase === 'applying'
-            ? `Aplicando actualización v${otaStatus.version}…`
-            : `Descargando actualización v${otaStatus.version}…`}
-        </div>
-      )}
       {!online && (
         <div className="ra-offline" role="status">
           Sin internet · Los envíos se habilitan al recuperar la conexión
         </div>
       )}
       {body}
+      <RendicionesUpdateOverlay updateInfo={otaStatus} onApplyNow={applyRendicionesUpdate} />
       <Toaster position="top-center" richColors closeButton />
     </div>
   );

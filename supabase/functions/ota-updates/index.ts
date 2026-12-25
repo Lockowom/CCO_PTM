@@ -10,7 +10,7 @@ const CHANNELS = new Set(['production', 'beta']);
 // El plugin genera un UUID aleatorio persistido por Android Keystore. Aceptar
 // solo esa forma evita que un endpoint público se use para llenar la tabla con
 // identificadores arbitrarios.
-const DEVICE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const DEVICE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VERSION_RE = /^[A-Za-z0-9.+_-]{1,80}$/;
 const TRACKED_ACTIONS = new Set([
   'download_complete',
@@ -57,7 +57,7 @@ const compareVersions = (left: unknown, right: unknown) => {
 };
 const validDevice = (body: Record<string, unknown>) => {
   const appId = clean(body.app_id, 100);
-  const deviceId = clean(body.device_id, 160);
+  const deviceId = clean(body.device_id, 160).toLowerCase();
   return ALLOWED_APPS.has(appId) && DEVICE_RE.test(deviceId) ? { appId, deviceId } : null;
 };
 
