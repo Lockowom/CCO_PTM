@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import SystemBadge from './SystemBadge';
-import BrandStatusPill from './BrandStatusPill';
+import CcoBrandLockup from './CcoBrandLockup';
 import { useAuth } from '../context/AuthContext';
 import { puedeVerCorreosPostventa } from '../domain/access/postventaMailAccess';
 import { useConfig } from '../context/ConfigContext';
@@ -440,40 +439,9 @@ const Navbar = () => {
         <div className="relative mr-1 flex min-w-0 flex-1 items-center sm:mr-3">
           <Link
             to="/"
-            className="group relative flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden py-1.5 pl-1 sm:gap-4 sm:py-2 sm:pl-2 sm:pr-4 rounded-xl sm:rounded-2xl border border-slate-100/80 bg-gradient-to-b from-slate-50/70 to-transparent hover:border-orange-500/15 hover:from-orange-50/40 transition-colors duration-300"
+            className="group relative flex min-w-0 max-w-full items-center py-1.5 px-2 sm:py-2 sm:px-3.5 rounded-xl sm:rounded-2xl border border-slate-100/90 bg-white/80 hover:border-orange-500/20 hover:bg-orange-50/30 transition-colors duration-300"
           >
-            <img
-              src="/logo-ptm.png"
-              alt="PTM Health Care"
-              className="h-7 w-auto shrink-0 object-contain transition-transform duration-500 group-hover:scale-105 sm:h-9"
-            />
-            <div className="min-w-0 flex flex-col leading-none">
-              {/* CCO ancla premium + SYSTEM badge cápsula */}
-              <div className="flex items-baseline gap-1 sm:gap-2">
-                <div className="relative inline-flex">
-                  <span
-                    className="text-lg sm:text-2xl font-extrabold text-slate-900/90 tracking-tight animate-brand-enter"
-                    style={{ animationDelay: '120ms' }}
-                  >
-                    CCO
-                  </span>
-                  {/* shine premium, una sola pasada al montar */}
-                  <span
-                    aria-hidden
-                    className="absolute inset-0 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent opacity-0 animate-brand-shine"
-                    style={{ animationDelay: '260ms' }}
-                  />
-                </div>
-                <SystemBadge className="hidden min-[400px]:inline-flex animate-brand-enter" style={{ animationDelay: '190ms' }} />
-              </div>
-              {/* Subtítulo institucional + status pill "Operativo": visibles en mobile */}
-              <div className="mt-0.5 hidden items-center gap-2 min-[400px]:flex">
-                <span className="truncate text-[9px] font-semibold uppercase tracking-[0.15em] text-slate-400/90 sm:text-[10px]">
-                  Centro Control Operacional
-                </span>
-                <BrandStatusPill className="hidden min-[400px]:inline-flex" />
-              </div>
-            </div>
+            <CcoBrandLockup variant="navbar" />
           </Link>
           {/* Hairline divider premium: separa el brand hero del menú */}
           <span
