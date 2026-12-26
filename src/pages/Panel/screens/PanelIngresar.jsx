@@ -16,7 +16,10 @@ import {
   LockKeyhole,
   RefreshCcw,
   Undo2,
-  X
+  X,
+  LayoutList,
+  LayoutGrid,
+  Kanban
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PanelModal from '../PanelModal';
@@ -61,6 +64,14 @@ import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
 import InformeDiarioNV from '../ingresar/components/InformeDiarioNV';
+import {
+  computeSlaMeta,
+  getTransportTheme,
+  hoyChileIso,
+  NvCardItem,
+  NvCompactRow,
+  NvKanbanBoard
+} from '../ingresar/components/ControlTowerViews';
 import { puedeVerInformeDiario } from '../ingresar/dailyReport';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
 import { preflightGuardar, primerProblema } from '../ingresar/preflight';
@@ -1257,73 +1268,25 @@ function DetalleDrawer({
   );
 }
 
-// ── Fila de la lista (port fiel de NvRow) ───────────────────────────────────
-const NvRow = memo(function NvRow({ i, onOpen }) {
-  return (
-    <div
-      onClick={() => onOpen(i)}
-      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl border bg-white hover:border-gray-300 text-left transition-all cursor-pointer ${i.urgente ? 'border-red-200' : 'border-gray-200'}`}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold text-gray-900">NV {i.nv}</span>
-          <CanalBadge canal={i.canal} />
-          {String(i.canal).toLowerCase() === 'varios' && <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{i.variosTipo || 'Sin especificar'}</span>}
-          {i.urgente && <span className="text-[11px]">🚨</span>}
-        </span>
-        <span className="block text-[12px] text-gray-500 truncate mt-0.5">
-          {i.cliente || '—'}
-          {i.vendedor ? ` · ${i.vendedor}` : ''}
-        </span>
-        <span className="block text-[11px] text-gray-500 mt-0.5">Tipo de N.V.: {i.tipoNv || 'Sin clasificar'}</span>
-        {i.canal === 'ptm' && i.nvOrangeAsociada && <span className="block mt-1"><OrangeAsociada numero={i.nvOrangeAsociada} /></span>}
-        {(i.guia || i.factura) && (
-          <span className="block text-[11px] text-gray-400 truncate mt-0.5">
-            {i.guia ? `Guía: ${i.guia}` : ''}
-            {i.guia && i.factura ? ' · ' : ''}
-            {i.factura ? `Fact: ${i.factura}` : ''}
-          </span>
-        )}
-        {(i.fechaAprobacion || i.fechaAprobacionReal) && (
-          <span className="block text-[11px] text-gray-400 truncate mt-0.5">
-            {i.fechaAprobacion ? `Aprob: ${i.fechaAprobacion}` : ''}
-            {i.fechaAprobacion && i.fechaAprobacionReal ? ' · ' : ''}
-            {i.fechaAprobacionReal ? `Real: ${i.fechaAprobacionReal}` : ''}
-          </span>
-        )}
-      </span>
-      <span className="flex flex-col items-end gap-1 shrink-0">
-        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium bg-gray-50 border border-gray-100">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: colorFor(i.estado) }} />
-          <span className="text-gray-600">{i.estado}</span>
-        </span>
-        {i.shippingSubestado && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">
-            ⏸{' '}
-            {SHIPPING_SUBESTADOS.find((item) => item.value === i.shippingSubestado)?.label ||
-              i.shippingSubestado}
-          </span>
-        )}
-      </span>
-      <svg
-        className="w-4 h-4 text-gray-300 shrink-0"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={2}
-      >
-        <path strokeLinecap="round" d="m9 5 7 7-7 7" />
-      </svg>
-    </div>
-  );
-});
+// ── Pestaña Buscar (Torre de Control de N.V. activas) ───────────────────────
+function readSavedViewMode() {
+  try {
+    const v = localStorage.getItem('cco_panel_nv_view');
+    if (v === 'compacta' || v === 'tarjetas' || v === 'kanban') return v;
+  } catch {
+    /* noop */
+  }
+  return 'compacta';
+}
 
-// ── Pestaña Buscar (lista de N.V. activas) ──────────────────────────────────
 function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   const [lista, setLista] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState('Todos');
   const [filtroTipo, setFiltroTipo] = useState('Todos');
+  const [filtroUrgencia, setFiltroUrgencia] = useState('todas');
+  const [filtroTransporte, setFiltroTransporte] = useState('Todos');
+  const [viewMode, setViewMode] = useState(readSavedViewMode);
   const [q, setQ] = useState('');
   const [remoto, setRemoto] = useState(null); // resultados de búsqueda en TODA la tabla
   const [localSearch, setLocalSearch] = useState([]);
@@ -1334,6 +1297,29 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_ROWS);
   const loadMoreRef = useRef(null);
   const remoteReqRef = useRef(0);
+  const listAnimRef = useRef(null);
+  const todayIso = useMemo(() => hoyChileIso(), []);
+
+  const changeViewMode = useCallback((nextMode) => {
+    setViewMode(nextMode);
+    try {
+      localStorage.setItem('cco_panel_nv_view', nextMode);
+    } catch {
+      /* noop */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!listAnimRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        listAnimRef.current,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.26, ease: 'power2.out', clearProps: 'transform' }
+      );
+    }, listAnimRef);
+    return () => ctx.revert();
+  }, [viewMode]);
 
   const cargar = useCallback((force = false) => {
     setLoading(true);
@@ -1350,6 +1336,13 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  // Al salir de En Ruta, limpiar filtro de transportista si estaba activo
+  useEffect(() => {
+    if (filtro !== 'En Ruta' && filtroTransporte !== 'Todos') {
+      setFiltroTransporte('Todos');
+    }
+  }, [filtro, filtroTransporte]);
 
   // Búsqueda local sobre la lista cargada.
   const enBusqueda = q.trim().length >= 2;
@@ -1401,7 +1394,10 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
         toast.warning('No hay operaciones para exportar.');
         return;
       }
-      await exportToExcel({ filename: 'Operaciones_NV', sheets: [{ name: 'Notas de Venta', rows, columnFormats: { 'VALOR FACTURA': '"$" #,##0.##' } }] });
+      await exportToExcel({
+        filename: 'Operaciones_NV',
+        sheets: [{ name: 'Notas de Venta', rows, columnFormats: { 'VALOR FACTURA': '"$" #,##0.##' } }]
+      });
       toast.success(`Exportadas ${rows.length} N.V. a Excel`);
     } catch (e) {
       toast.error('No se pudo exportar: ' + (e?.message || 'error'));
@@ -1417,7 +1413,60 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
     if (enBusqueda) return fusionarResultadosBusqueda(localSearch, remoto || [], q, { limit: 160 });
     return lista.filter((r) => filtro === 'Todos' || r.estado === filtro);
   }, [enBusqueda, localSearch, remoto, q, lista, filtro]);
-  const filtrada = useMemo(() => filtrarTipoNv(baseFiltrada, filtroTipo), [baseFiltrada, filtroTipo]);
+
+  const porTipo = useMemo(() => filtrarTipoNv(baseFiltrada, filtroTipo), [baseFiltrada, filtroTipo]);
+
+  // Contadores de urgencia SLA sobre la vista actual
+  const urgenciaCounts = useMemo(() => {
+    let vencidas = 0;
+    let hoy = 0;
+    let pausadas = 0;
+    porTipo.forEach((r) => {
+      const sla = computeSlaMeta(r, todayIso);
+      if (sla.status === 'vencida') vencidas += 1;
+      else if (sla.status === 'hoy') hoy += 1;
+      else if (sla.status === 'pausada') pausadas += 1;
+    });
+    return { vencidas, hoy, pausadas };
+  }, [porTipo, todayIso]);
+
+  // Desglose de transportistas cuando el usuario está en "En Ruta"
+  const enRutaCarriers = useMemo(() => {
+    if (enBusqueda || filtro !== 'En Ruta') return [];
+    const counts = new Map();
+    porTipo.forEach((r) => {
+      const name = String(r.transportista || '').trim() || '__SIN_TRANSPORTE__';
+      counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([key, count]) => ({
+        key,
+        label: key === '__SIN_TRANSPORTE__' ? 'Sin transporte' : key,
+        count
+      }))
+      .sort((a, b) => {
+        if (a.key === '__SIN_TRANSPORTE__') return 1;
+        if (b.key === '__SIN_TRANSPORTE__') return -1;
+        return b.count - a.count;
+      });
+  }, [enBusqueda, filtro, porTipo]);
+
+  const filtrada = useMemo(() => {
+    return porTipo.filter((r) => {
+      if (filtroUrgencia !== 'todas') {
+        const sla = computeSlaMeta(r, todayIso);
+        if (filtroUrgencia === 'vencidas' && sla.status !== 'vencida') return false;
+        if (filtroUrgencia === 'hoy' && sla.status !== 'hoy') return false;
+        if (filtroUrgencia === 'pausadas' && sla.status !== 'pausada') return false;
+      }
+      if (!enBusqueda && filtro === 'En Ruta' && filtroTransporte !== 'Todos') {
+        const name = String(r.transportista || '').trim() || '__SIN_TRANSPORTE__';
+        if (name !== filtroTransporte) return false;
+      }
+      return true;
+    });
+  }, [porTipo, filtroUrgencia, todayIso, enBusqueda, filtro, filtroTransporte]);
+
   const visibleRows = useMemo(() => filtrada.slice(0, visibleCount), [filtrada, visibleCount]);
   const conteo = useMemo(() => {
     const m = {};
@@ -1436,7 +1485,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
       const nextBase = Math.min(filtrada.length, INITIAL_VISIBLE_ROWS);
       return prev === nextBase && prev <= filtrada.length ? prev : nextBase;
     });
-  }, [enBusqueda, filtro, filtroTipo, q, filtrada.length]);
+  }, [enBusqueda, filtro, filtroTipo, filtroUrgencia, filtroTransporte, q, filtrada.length]);
 
   useEffect(() => {
     if (!sel || opts) return;
@@ -1446,7 +1495,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
   }, [sel, opts]);
 
   useEffect(() => {
-    if (visibleCount >= filtrada.length) return undefined;
+    if (viewMode === 'kanban' || visibleCount >= filtrada.length) return undefined;
     const node = loadMoreRef.current;
     if (!node) return undefined;
     const observer = new IntersectionObserver(
@@ -1459,13 +1508,14 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visibleCount, filtrada.length]);
+  }, [viewMode, visibleCount, filtrada.length]);
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-[0_12px_32px_-24px_rgba(15,23,42,0.22)] space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="relative flex-1 w-full lg:max-w-lg">
+        {/* Fila superior: Buscador + Selector de vista + Acciones */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="relative flex-1 w-full xl:max-w-lg">
             <Search
               size={16}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -1473,7 +1523,7 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar NV, cliente, guía o factura…"
+              placeholder="Buscar NV, cliente, transporte, guía o factura…"
               className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 text-[13.5px] text-slate-800 placeholder:text-slate-400 outline-none transition-all"
             />
             {buscando ? (
@@ -1493,15 +1543,45 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
             ) : null}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap">
+          <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+            {/* Selector de vista: Compacta | Tarjetas | Kanban */}
+            <div
+              className="inline-flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200/70"
+              role="group"
+              aria-label="Modo de visualización"
+            >
+              {[
+                { id: 'compacta', label: 'Compacta', Icon: LayoutList },
+                { id: 'tarjetas', label: 'Tarjetas', Icon: LayoutGrid },
+                { id: 'kanban', label: 'Kanban', Icon: Kanban }
+              ].map(({ id, label, Icon }) => {
+                const active = viewMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => changeViewMode(id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition-all ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Icon size={13} />
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600">
               <span
                 className="w-1.5 h-1.5 rounded-full"
                 style={{ background: enBusqueda ? '#ea580c' : '#2563eb' }}
               />
               {enBusqueda
-                ? `${visibleRows.length} de ${filtrada.length} resultado${filtrada.length !== 1 ? 's' : ''}`
-                : `${visibleRows.length} de ${filtrada.length} activas`}
+                ? `${filtrada.length} resultado${filtrada.length !== 1 ? 's' : ''}`
+                : `${filtrada.length} de ${lista.length} activas`}
             </span>
 
             <button
@@ -1530,25 +1610,134 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
           </div>
         </div>
 
+        {/* Fila media: Estados + Urgencias SLA */}
         <div className="pt-2.5 border-t border-slate-100 flex flex-col gap-2.5">
-          {!enBusqueda &&
-            (() => {
-              const items = ESTADOS_ACTIVOS.filter((e) => (conteo[e] || 0) > 0).map((e) => ({
-                value: e,
-                label: e,
-                color: colorFor(e),
-                count: conteo[e] || 0
-              }));
-              if (items.length === 0) return null;
-              return (
-                <PillNavEstado
-                  items={items}
-                  active={filtro}
-                  inline
-                  onSelect={(e) => setFiltro(filtro === e ? 'Todos' : e)}
-                />
-              );
-            })()}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {!enBusqueda &&
+              (() => {
+                const items = ESTADOS_ACTIVOS.filter((e) => (conteo[e] || 0) > 0).map((e) => ({
+                  value: e,
+                  label: e,
+                  color: colorFor(e),
+                  count: conteo[e] || 0
+                }));
+                if (items.length === 0) return null;
+                return (
+                  <PillNavEstado
+                    items={items}
+                    active={filtro}
+                    inline
+                    onSelect={(e) => setFiltro(filtro === e ? 'Todos' : e)}
+                  />
+                );
+              })()}
+
+            {/* Chips de urgencia SLA */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { id: 'todas', label: 'Todas', count: null, activeClass: 'bg-slate-900 text-white border-slate-900', idleClass: 'bg-white text-slate-600 border-slate-200 hover:border-slate-300' },
+                { id: 'vencidas', label: 'Vencidas', count: urgenciaCounts.vencidas, activeClass: 'bg-red-600 text-white border-red-600', idleClass: 'bg-red-50/70 text-red-700 border-red-200 hover:bg-red-100' },
+                { id: 'hoy', label: 'Vencen hoy', count: urgenciaCounts.hoy, activeClass: 'bg-amber-500 text-white border-amber-500', idleClass: 'bg-amber-50/80 text-amber-800 border-amber-200 hover:bg-amber-100' },
+                { id: 'pausadas', label: 'Pausadas', count: urgenciaCounts.pausadas, activeClass: 'bg-violet-600 text-white border-violet-600', idleClass: 'bg-violet-50/80 text-violet-700 border-violet-200 hover:bg-violet-100' }
+              ].map((pill) => {
+                const active = filtroUrgencia === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() =>
+                      setFiltroUrgencia(active && pill.id !== 'todas' ? 'todas' : pill.id)
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                      active ? pill.activeClass : pill.idleClass
+                    }`}
+                  >
+                    <span>{pill.label}</span>
+                    {pill.count !== null && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                          active ? 'bg-white/20 text-white' : 'bg-white/80'
+                        }`}
+                      >
+                        {pill.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Desglose de transportes activos dentro de "En Ruta" */}
+          {!enBusqueda && filtro === 'En Ruta' && enRutaCarriers.length > 0 && (
+            <div className="rounded-xl border border-blue-100 bg-blue-50/40 px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-blue-800">
+                  <Truck size={13} /> Transportes en Ruta ({porTipo.length})
+                </span>
+                {filtroTransporte !== 'Todos' && (
+                  <button
+                    type="button"
+                    onClick={() => setFiltroTransporte('Todos')}
+                    className="text-[11px] font-bold text-blue-700 hover:underline"
+                  >
+                    Ver todos
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFiltroTransporte('Todos')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    filtroTransporte === 'Todos'
+                      ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                      : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300'
+                  }`}
+                >
+                  Todos ({porTipo.length})
+                </button>
+                {enRutaCarriers.map((c) => {
+                  const active = filtroTransporte === c.key;
+                  const theme = getTransportTheme(c.key === '__SIN_TRANSPORTE__' ? '' : c.label);
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setFiltroTransporte(active ? 'Todos' : c.key)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-all"
+                      style={
+                        active
+                          ? {
+                              backgroundColor: theme.dot,
+                              borderColor: theme.dot,
+                              color: '#ffffff',
+                              boxShadow: '0 4px 12px -4px rgba(15,23,42,0.35)'
+                            }
+                          : {
+                              backgroundColor: theme.bg,
+                              borderColor: theme.border,
+                              color: theme.text
+                            }
+                      }
+                    >
+                      <Truck size={11} />
+                      <span>{c.label}</span>
+                      <span
+                        className="rounded-full px-1.5 text-[10px]"
+                        style={{
+                          backgroundColor: active ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.75)'
+                        }}
+                      >
+                        {c.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <FiltroTiposNV
             conteoTipos={conteoTipos}
             total={baseFiltrada.length}
@@ -1564,22 +1753,54 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
           <Loader2 className="animate-spin text-orange-500" size={30} />
         </div>
       ) : filtrada.length === 0 ? (
-        <div className="text-center py-16 text-gray-400 text-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white text-center py-14 text-slate-400 text-sm">
           {enBusqueda
             ? 'Sin N.V. que coincidan con la búsqueda.'
             : 'Sin N.V. activas para este filtro.'}
         </div>
       ) : (
-        <div className="space-y-2">
-          {visibleRows.map((r) => (
-            <NvRow key={r.key} i={r} onOpen={setSel} />
-          ))}
-          {visibleCount < filtrada.length && (
-            <div ref={loadMoreRef} className="flex items-center justify-center py-4">
-              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-500 shadow-sm">
-                <Loader2 size={14} className="animate-spin text-orange-500" />
-                Cargando más N.V...
+        <div ref={listAnimRef}>
+          {viewMode === 'kanban' ? (
+            <NvKanbanBoard items={filtrada} onOpen={setSel} todayIso={todayIso} />
+          ) : viewMode === 'tarjetas' ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {visibleRows.map((r) => (
+                  <NvCardItem key={r.key} i={r} onOpen={setSel} todayIso={todayIso} />
+                ))}
               </div>
+              {visibleCount < filtrada.length && (
+                <div ref={loadMoreRef} className="flex items-center justify-center py-4">
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-500 shadow-sm">
+                    <Loader2 size={14} className="animate-spin text-orange-500" />
+                    Cargando más N.V...
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {/* Cabecera de columnas en escritorio para la vista Compacta */}
+              <div className="hidden lg:grid lg:grid-cols-[170px_minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_122px_138px_18px] items-center gap-3 px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-slate-400">
+                <span>N.V. / Canal</span>
+                <span>Cliente / Vendedor</span>
+                <span>Tipo / Asociada</span>
+                <span>Transporte / Guía</span>
+                <span className="text-right">Compromiso SLA</span>
+                <span className="text-right">Estado</span>
+                <span />
+              </div>
+              {visibleRows.map((r) => (
+                <NvCompactRow key={r.key} i={r} onOpen={setSel} todayIso={todayIso} />
+              ))}
+              {visibleCount < filtrada.length && (
+                <div ref={loadMoreRef} className="flex items-center justify-center py-4">
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-500 shadow-sm">
+                    <Loader2 size={14} className="animate-spin text-orange-500" />
+                    Cargando más N.V...
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
