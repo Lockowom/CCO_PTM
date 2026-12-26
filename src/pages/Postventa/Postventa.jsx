@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
   Wrench,
@@ -191,6 +192,7 @@ function TabTickets({ canManage, canSupervise }) {
   const eliminar = useEliminarTicket();
   const [sel, setSel] = useState(() => new Set());
   const [borrando, setBorrando] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(null); // { titulo, detalle, items: Ticket[] }
   const toggleSel = (numero) =>
     setSel((s) => {
       const n = new Set(s);
@@ -200,38 +202,62 @@ function TabTickets({ canManage, canSupervise }) {
   const allSel = tickets.length > 0 && tickets.every((t) => sel.has(t.numero));
   const toggleAll = () => setSel(allSel ? new Set() : new Set(tickets.map((t) => t.numero)));
   const nSel = tickets.filter((t) => sel.has(t.numero)).length;
-  const borrarUno = async (t) => {
-    if (!confirm(`¿Eliminar el ticket ${t.numero}? No se puede deshacer.`)) return;
-    try {
-      await eliminar.mutateAsync({ numero: t.numero });
-      toast.success(`${t.numero} eliminado`);
-      setSel((s) => {
-        const n = new Set(s);
-        n.delete(t.numero);
-        return n;
-      });
-    } catch (e) {
-      toast.error(e.message || 'No se pudo eliminar');
-    }
+
+  const borrarUno = (t) => {
+    setConfirmDel({
+      titulo: `¿Eliminar ${t.numero}?`,
+      detalle: 'Esta acción eliminará el ticket y sus registros asociados. No se puede deshacer.',
+      items: [t]
+    });
   };
-  const borrarMasivo = async () => {
+
+  const borrarMasivo = () => {
     const objetivo = tickets.filter((t) => sel.has(t.numero));
     if (!objetivo.length) return;
-    if (!confirm(`¿Eliminar ${objetivo.length} ticket(s) seleccionado(s)? No se puede deshacer.`))
-      return;
+    setConfirmDel({
+      titulo: `¿Eliminar ${objetivo.length} ticket(s)?`,
+      detalle:
+        objetivo.length === 1
+          ? `Se eliminará ${objetivo[0].numero} definitivamente.`
+          : `Se eliminarán ${objetivo.length} tickets seleccionados definitivamente.`,
+      items: objetivo
+    });
+  };
+
+  const ejecutarEliminacion = async () => {
+    if (!confirmDel?.items?.length || borrando) return;
+    const objetivo = confirmDel.items;
     setBorrando(true);
     let ok = 0;
+    let ultimoError = '';
+    const eliminados = new Set();
     for (const t of objetivo) {
       try {
         await eliminar.mutateAsync({ numero: t.numero });
         ok++;
-      } catch {
-        /* continúa */
+        eliminados.add(t.numero);
+      } catch (e) {
+        ultimoError = e?.message || 'No se pudo eliminar el ticket';
       }
     }
     setBorrando(false);
-    setSel(new Set());
-    toast.success(`Eliminados ${ok}/${objetivo.length}`);
+    setConfirmDel(null);
+    if (eliminados.size > 0) {
+      setSel((s) => {
+        const n = new Set(s);
+        for (const num of eliminados) n.delete(num);
+        return n;
+      });
+    }
+    if (ok === objetivo.length) {
+      toast.success(
+        objetivo.length === 1 ? `${objetivo[0].numero} eliminado` : `Eliminados ${ok}/${objetivo.length} tickets`
+      );
+    } else if (ok > 0) {
+      toast.warning(`Eliminados ${ok}/${objetivo.length}. Error: ${ultimoError}`);
+    } else {
+      toast.error(ultimoError || 'No se pudo eliminar el ticket');
+    }
   };
 
   const exportar = () => {
@@ -381,6 +407,42 @@ function TabTickets({ canManage, canSupervise }) {
           onClose={() => setEditar(null)}
         />
       )}
+      {confirmDel &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                  <AlertTriangle size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">{confirmDel.titulo}</h3>
+                  <p className="text-xs text-slate-500 mt-1">{confirmDel.detalle}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={borrando}
+                  onClick={() => setConfirmDel(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={borrando}
+                  onClick={ejecutarEliminacion}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-black text-white shadow-sm disabled:opacity-50"
+                >
+                  {borrando ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                  {borrando ? 'Eliminando…' : 'Sí, eliminar'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
