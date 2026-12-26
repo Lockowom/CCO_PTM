@@ -817,9 +817,9 @@ const AsignacionesPanel = ({ canAssign, canManageQuality, onGenerarInforme, onAb
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {visibles.map((assignment) => {
-                  const meta = ESTADOS[assignment.estado] || ESTADOS.PENDIENTE;
-                  const skus = getAssignmentSkus(assignment);
-                  const estancias = getAssignmentLocations(assignment);
+                  const meta = ESTADO_ASIGNACION_META[assignment.estado] || {};
+                  const skus = assignmentItems(assignment);
+                  const estancias = assignmentLocations(assignment);
                   const abierta =
                     assignment.estado === 'PENDIENTE' || assignment.estado === 'EN_PROCESO';
                   const lockActive =
