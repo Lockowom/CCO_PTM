@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import {
+  Archive,
   ArrowLeftRight,
   ArrowRight,
   CalendarDays,
@@ -13,7 +14,6 @@ import {
   Copy,
   Download,
   Edit3,
-  ExternalLink,
   FolderOpen,
   GitBranch,
   Inbox,
@@ -23,6 +23,7 @@ import {
   MailCheck,
   Package,
   Plus,
+  RotateCcw,
   Search,
   Send,
   SlidersHorizontal,
@@ -980,6 +981,8 @@ function BandejaTransversal({ onCrearDesdeSolicitud }) {
 
 // ── Componente Principal: Traspasos y Ajustes Premium ───────────────────────
 const Traspasos = () => {
+  const { user } = useAuth();
+  const isAdmin = user?.rol === 'ADMIN' || user?.es_admin_delegado;
   const { data: syncData, isLoading } = useTraspasosSync();
   const saveSync = useSaveTraspasosSync();
   const { data: catalogo = [] } = useTraspasosCatalogo();
@@ -988,10 +991,25 @@ const Traspasos = () => {
 
   useRealtimeTable('tms_emil_sync', ['traspasos_sync'], { debounceMs: 500 });
 
-  const traspasos = useMemo(() => syncData?.traspasos || [], [syncData]);
-  const ajustes = useMemo(() => syncData?.ajustes || [], [syncData]);
+  const allTraspasos = useMemo(() => syncData?.traspasos || [], [syncData]);
+  const allAjustes = useMemo(() => syncData?.ajustes || [], [syncData]);
 
-  const [activeTab, setActiveTab] = useState('traspasos'); // 'traspasos' | 'ajustes' | 'transversal'
+  const traspasosActivos = useMemo(
+    () => allTraspasos.filter((x) => !x.archivedYear),
+    [allTraspasos]
+  );
+  const ajustesActivos = useMemo(() => allAjustes.filter((x) => !x.archivedYear), [allAjustes]);
+  const traspasosArchivo = useMemo(
+    () => allTraspasos.filter((x) => Boolean(x.archivedYear)),
+    [allTraspasos]
+  );
+  const ajustesArchivo = useMemo(
+    () => allAjustes.filter((x) => Boolean(x.archivedYear)),
+    [allAjustes]
+  );
+
+  const [activeTab, setActiveTab] = useState('traspasos'); // 'traspasos' | 'ajustes' | 'transversal' | 'archivo_2026'
+  const [archivoTipo, setArchivoTipo] = useState('traspasos'); // 'traspasos' | 'ajustes'
   const [groupBy, setGroupBy] = useState('dia'); // 'dia' | 'semana' | 'carpeta'
   const [query, setQuery] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('TODOS');
@@ -1000,8 +1018,16 @@ const Traspasos = () => {
   const [modalRegistro, setModalRegistro] = useState(null); // null | { moduleType, initial }
   const [modalMail, setModalMail] = useState(null);
 
-  const isTras = activeTab === 'traspasos';
-  const currentList = isTras ? traspasos : ajustes;
+  const isArchivo = activeTab === 'archivo_2026';
+  const effectiveModule = isArchivo ? archivoTipo : activeTab === 'ajustes' ? 'ajustes' : 'traspasos';
+  const isTras = effectiveModule === 'traspasos';
+  const currentList = isArchivo
+    ? archivoTipo === 'traspasos'
+      ? traspasosArchivo
+      : ajustesArchivo
+    : activeTab === 'ajustes'
+      ? ajustesActivos
+      : traspasosActivos;
 
   const transversalCount = useMemo(() => {
     const cal = accionesCalidad.filter(
@@ -1016,22 +1042,22 @@ const Traspasos = () => {
   }, [accionesCalidad, pvResueltos]);
 
   const kpis = useMemo(() => {
-    const src = activeTab === 'ajustes' ? ajustes : traspasos;
+    const src = currentList;
     return {
       total: src.length,
       pendiente: src.filter((x) => (x.estado || 'PENDIENTE') === 'PENDIENTE').length,
       revisar: src.filter((x) => x.estado === 'REVISAR').length,
       enviado: src.filter((x) => x.estado === 'ENVIADO').length
     };
-  }, [activeTab, traspasos, ajustes]);
+  }, [currentList]);
 
   const folders = useMemo(() => {
     const set = new Set(['CALIDAD TRAZABILIDAD', 'POSTVENTA RESUELTO', 'BD SAN FRANCISCO']);
-    for (const r of [...traspasos, ...ajustes]) {
+    for (const r of [...allTraspasos, ...allAjustes]) {
       if (r.folder) set.add(r.folder);
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
-  }, [traspasos, ajustes]);
+  }, [allTraspasos, allAjustes]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1067,11 +1093,11 @@ const Traspasos = () => {
     [filtered, groupBy]
   );
 
-  const persistList = async (moduleType, nextList, successMsg) => {
+  const persistList = async (moduleType, nextFullList, successMsg) => {
     try {
       await saveSync.mutateAsync({
-        traspasos: moduleType === 'traspasos' ? nextList : traspasos,
-        ajustes: moduleType === 'ajustes' ? nextList : ajustes
+        traspasos: moduleType === 'traspasos' ? nextFullList : allTraspasos,
+        ajustes: moduleType === 'ajustes' ? nextFullList : allAjustes
       });
       if (successMsg) toast.success(successMsg);
     } catch (e) {
@@ -1081,17 +1107,17 @@ const Traspasos = () => {
 
   const handleSaveRegistro = async (rec) => {
     const targetMod = modalRegistro.moduleType;
-    const baseList = targetMod === 'traspasos' ? traspasos : ajustes;
+    const baseFullList = targetMod === 'traspasos' ? allTraspasos : allAjustes;
     const now = Date.now();
     let next;
     if (modalRegistro.initial?.id) {
-      next = baseList.map((x) => {
+      next = baseFullList.map((x) => {
         if (x.id !== modalRegistro.initial.id) return x;
         const estadoChanged = x.estado !== rec.estado;
         return { ...x, ...rec, estadoAt: estadoChanged ? now : x.estadoAt || now };
       });
     } else {
-      next = [{ id: uid(), createdAt: now, estadoAt: now, ...rec }, ...baseList];
+      next = [{ id: uid(), createdAt: now, estadoAt: now, ...rec }, ...baseFullList];
     }
     await persistList(
       targetMod,
@@ -1099,37 +1125,56 @@ const Traspasos = () => {
       modalRegistro.initial?.id ? 'Registro actualizado' : 'Registro agregado'
     );
     setModalRegistro(null);
-    if (activeTab === 'transversal') setActiveTab(targetMod);
+    if (activeTab === 'transversal' || activeTab === 'archivo_2026') setActiveTab(targetMod);
   };
 
   const cycleEstado = async (item) => {
+    const targetMod = effectiveModule;
+    const baseFullList = targetMod === 'traspasos' ? allTraspasos : allAjustes;
     const cur = item.estado || 'PENDIENTE';
     const nextSt = ESTADOS_TRASPASO[(ESTADOS_TRASPASO.indexOf(cur) + 1) % ESTADOS_TRASPASO.length];
     const now = Date.now();
-    const next = currentList.map((x) =>
+    const next = baseFullList.map((x) =>
       x.id === item.id ? { ...x, estado: nextSt, estadoAt: now } : x
     );
     await persistList(
-      activeTab,
+      targetMod,
       next,
       `${item.sku} → ${ESTADO_TRASPASO_META[nextSt].label}`
     );
   };
 
   const markIdsSent = async (ids) => {
+    const targetMod = effectiveModule;
+    const baseFullList = targetMod === 'traspasos' ? allTraspasos : allAjustes;
     const idSet = new Set(ids);
     const now = Date.now();
-    const next = currentList.map((x) =>
+    const next = baseFullList.map((x) =>
       idSet.has(x.id) ? { ...x, estado: 'ENVIADO', estadoAt: now } : x
     );
-    await persistList(activeTab, next, `${ids.length} registro(s) marcados como Enviado`);
+    await persistList(targetMod, next, `${ids.length} registro(s) marcados como Enviado`);
     setSelectedIds(new Set());
+  };
+
+  const restoreArchivedItem = async (item) => {
+    if (!isAdmin) return;
+    const targetMod = effectiveModule;
+    const baseFullList = targetMod === 'traspasos' ? allTraspasos : allAjustes;
+    const next = baseFullList.map((x) => {
+      if (x.id !== item.id) return x;
+      const copy = { ...x };
+      delete copy.archivedYear;
+      return copy;
+    });
+    await persistList(targetMod, next, `${item.sku} restaurado a activos`);
   };
 
   const deleteItem = async (item) => {
     if (!confirm(`¿Eliminar registro ${item.sku}?`)) return;
-    const next = currentList.filter((x) => x.id !== item.id);
-    await persistList(activeTab, next, 'Registro eliminado');
+    const targetMod = effectiveModule;
+    const baseFullList = targetMod === 'traspasos' ? allTraspasos : allAjustes;
+    const next = baseFullList.filter((x) => x.id !== item.id);
+    await persistList(targetMod, next, 'Registro eliminado');
     setSelectedIds((prev) => {
       const s = new Set(prev);
       s.delete(item.id);
@@ -1172,145 +1217,97 @@ const Traspasos = () => {
       toast.info('Selecciona al menos un registro para generar el correo.');
       return;
     }
-    setModalMail(buildTraspasoEmail(rows, activeTab === 'ajustes' ? 'ajustes' : 'traspasos'));
+    setModalMail(buildTraspasoEmail(rows, effectiveModule));
+  };
+
+  const handleExportExcel = () => {
+    if (!isAdmin) {
+      toast.error('Solo administradores pueden descargar Excel en este módulo.');
+      return;
+    }
+    exportTraspasosExcel(filtered, effectiveModule);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-3 sm:p-6 space-y-5 text-slate-700">
-      {/* ── HERO PREMIUM OSCURO ── */}
-      <section className="q-hero-premium relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 text-white p-5 sm:p-7 shadow-xl shadow-slate-950/15">
-        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/30 bg-orange-500/15 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">
-                <ArrowLeftRight size={12} /> Inventario · Transversal
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-black text-emerald-300">
-                <span className="q-live-dot" /> Calidad & Postventa conectados
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Traspasos y{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300">
-                Ajustes de Bodega
-              </span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Gestión nativa organizada por días y semanas, generación instantánea de correos con
-              tabla PTM y bandeja transversal con derivaciones de Calidad y resoluciones de
-              Postventa.
-            </p>
+    <div className="min-h-screen bg-slate-50 p-3 sm:p-6 space-y-4 text-slate-700">
+      {/* ── BARRA SUPERIOR COMPACTA Y LIMPIA ── */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white px-4 sm:px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600 shrink-0">
+            <ArrowLeftRight size={19} />
           </div>
-
-          <div className="flex flex-col gap-3 xl:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setModalRegistro({
-                    moduleType: activeTab === 'ajustes' ? 'ajustes' : 'traspasos',
-                    initial: null
-                  })
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-400 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-orange-950/30 transition-all active:scale-95"
-              >
-                <Plus size={15} />
-                {activeTab === 'ajustes' ? 'Nuevo Ajuste' : 'Nuevo Traspaso'}
-              </button>
-              {activeTab !== 'transversal' && (
-                <button
-                  type="button"
-                  onClick={() => exportTraspasosExcel(filtered, activeTab)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white transition-colors"
-                >
-                  <Download size={14} /> Excel
-                </button>
-              )}
-              <a
-                href="/traspasos/index.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2.5 text-[11px] font-bold text-slate-300 hover:text-white transition-colors"
-                title="Abrir versión clásica en nueva pestaña"
-              >
-                <ExternalLink size={13} /> Clásico
-              </a>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeTab === 'transversal') setActiveTab('traspasos');
-                  setEstadoFilter(estadoFilter === 'PENDIENTE' ? 'TODOS' : 'PENDIENTE');
-                }}
-                className="q-kpi-card rounded-2xl border border-amber-400/20 bg-amber-500/10 px-3.5 py-2.5 text-left"
-              >
-                <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  Pendientes
-                </div>
-                <div className="text-xl font-black text-white tabular-nums mt-0.5">
-                  {kpis.pendiente}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeTab === 'transversal') setActiveTab('traspasos');
-                  setEstadoFilter(estadoFilter === 'REVISAR' ? 'TODOS' : 'REVISAR');
-                }}
-                className="q-kpi-card rounded-2xl border border-sky-400/20 bg-sky-500/10 px-3.5 py-2.5 text-left"
-              >
-                <div className="text-[10px] font-black uppercase tracking-wider text-sky-300">
-                  Revisar
-                </div>
-                <div className="text-xl font-black text-white tabular-nums mt-0.5">
-                  {kpis.revisar}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeTab === 'transversal') setActiveTab('traspasos');
-                  setEstadoFilter(estadoFilter === 'ENVIADO' ? 'TODOS' : 'ENVIADO');
-                }}
-                className="q-kpi-card rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-3.5 py-2.5 text-left"
-              >
-                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                  Enviados
-                </div>
-                <div className="text-xl font-black text-white tabular-nums mt-0.5">
-                  {kpis.enviado}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('transversal')}
-                className="q-kpi-card rounded-2xl border border-violet-400/25 bg-violet-500/15 px-3.5 py-2.5 text-left"
-              >
-                <div className="text-[10px] font-black uppercase tracking-wider text-violet-300">
-                  Calidad / PV
-                </div>
-                <div className="text-xl font-black text-white tabular-nums mt-0.5">
-                  {transversalCount}
-                </div>
-              </button>
+          <div>
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-tight">
+              Traspasos y <span className="text-orange-600">Ajustes</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-bold">
+              <span className="rounded-md bg-amber-50 border border-amber-200/80 px-2 py-0.5 text-amber-700 tabular-nums">
+                Pendientes: <strong>{kpis.pendiente}</strong>
+              </span>
+              <span className="rounded-md bg-sky-50 border border-sky-200/80 px-2 py-0.5 text-sky-700 tabular-nums">
+                Revisar: <strong>{kpis.revisar}</strong>
+              </span>
+              <span className="rounded-md bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-emerald-700 tabular-nums">
+                Enviados: <strong>{kpis.enviado}</strong>
+              </span>
             </div>
           </div>
         </div>
-      </section>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setModalRegistro({
+                moduleType: effectiveModule,
+                initial: null
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 px-3.5 py-2 text-xs font-black text-white shadow-sm transition-all active:scale-95"
+          >
+            <Plus size={15} />
+            {effectiveModule === 'ajustes' ? 'Nuevo Ajuste' : 'Nuevo Traspaso'}
+          </button>
+          {isAdmin && activeTab !== 'transversal' && (
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors"
+              title="Descargar Excel (solo administradores)"
+            >
+              <Download size={14} className="text-emerald-600" /> Excel
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* ── MENÚ DE PESTAÑAS PRINCIPAL ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'traspasos', label: 'Traspasos', icon: ArrowLeftRight, count: traspasos.length },
-            { id: 'ajustes', label: 'Ajustes', icon: SlidersHorizontal, count: ajustes.length },
+            {
+              id: 'traspasos',
+              label: 'Traspasos',
+              icon: ArrowLeftRight,
+              count: traspasosActivos.length
+            },
+            {
+              id: 'ajustes',
+              label: 'Ajustes',
+              icon: SlidersHorizontal,
+              count: ajustesActivos.length
+            },
             {
               id: 'transversal',
               label: 'Calidad & Postventa',
               icon: Sparkles,
               count: transversalCount
+            },
+            {
+              id: 'archivo_2026',
+              label: 'Archivo 2026',
+              icon: Archive,
+              count: traspasosArchivo.length + ajustesArchivo.length
             }
           ].map(({ id, label, icon: Icon, count }) => {
             const active = activeTab === id;
@@ -1322,13 +1319,13 @@ const Traspasos = () => {
                   setActiveTab(id);
                   setSelectedIds(new Set());
                 }}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black transition-all ${
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-black transition-all ${
                   active
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                <Icon size={15} className={active ? 'text-orange-400' : 'text-slate-400'} />
+                <Icon size={14} className={active ? 'text-orange-400' : 'text-slate-400'} />
                 {label}
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
@@ -1343,25 +1340,60 @@ const Traspasos = () => {
         </div>
 
         {activeTab !== 'transversal' && (
-          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1">
-            {[
-              { id: 'dia', label: 'Por Día', icon: CalendarDays },
-              { id: 'semana', label: 'Por Semana', icon: CalendarRange },
-              { id: 'carpeta', label: 'Por Carpeta', icon: FolderOpen }
-            ].map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setGroupBy(id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                  groupBy === id
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Icon size={13} /> {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            {isArchivo && (
+              <div className="inline-flex items-center rounded-xl bg-amber-50 border border-amber-200/80 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchivoTipo('traspasos');
+                    setSelectedIds(new Set());
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-all ${
+                    archivoTipo === 'traspasos'
+                      ? 'bg-white text-amber-900 shadow-sm'
+                      : 'text-amber-700 hover:text-amber-900'
+                  }`}
+                >
+                  Traspasos ({traspasosArchivo.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchivoTipo('ajustes');
+                    setSelectedIds(new Set());
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-all ${
+                    archivoTipo === 'ajustes'
+                      ? 'bg-white text-amber-900 shadow-sm'
+                      : 'text-amber-700 hover:text-amber-900'
+                  }`}
+                >
+                  Ajustes ({ajustesArchivo.length})
+                </button>
+              </div>
+            )}
+
+            <div className="inline-flex items-center rounded-xl bg-slate-100 p-1">
+              {[
+                { id: 'dia', label: 'Por Día', icon: CalendarDays },
+                { id: 'semana', label: 'Por Semana', icon: CalendarRange },
+                { id: 'carpeta', label: 'Por Carpeta', icon: FolderOpen }
+              ].map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setGroupBy(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                    groupBy === id
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -1678,10 +1710,23 @@ const Traspasos = () => {
                                       >
                                         <Mail size={14} />
                                       </button>
+                                      {isArchivo && isAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() => restoreArchivedItem(it)}
+                                          title="Restaurar a activos (admin)"
+                                          className="rounded-lg p-1.5 text-amber-500 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                                        >
+                                          <RotateCcw size={14} />
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          setModalRegistro({ moduleType: activeTab, initial: it })
+                                          setModalRegistro({
+                                            moduleType: effectiveModule,
+                                            initial: it
+                                          })
                                         }
                                         title="Editar"
                                         className="rounded-lg p-1.5 text-slate-400 hover:bg-orange-50 hover:text-orange-600 transition-colors"
