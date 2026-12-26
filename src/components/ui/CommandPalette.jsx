@@ -88,7 +88,7 @@ const CommandPalette = () => {
               icon: <FileText size={16} className="text-indigo-400" />,
               title: `NV #${n.nv}`,
               subtitle: `${n.cliente} - ${n.estado}`,
-              action: () => navigate(`/queries/historial-nv?q=${n.nv}`)
+              action: () => navigate(`/panel/info?nv=${n.nv}`)
             });
           });
         }

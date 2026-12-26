@@ -150,8 +150,16 @@ describe('PR-IAM-R06 · Diff Harness Legacy vs V2 (todos los usuarios)', () => {
     expect(result.DIFF.GAIN).toBe(0);
   });
 
-  it('UNMAPPED solo con permisos sin ruta (view_asistente/deploy_ota/export_data/manage_fichas)', () => {
-    const expected = ['view_asistente', 'deploy_ota', 'export_data', 'manage_fichas'];
+  it('UNMAPPED solo con permisos sin ruta o retirados', () => {
+    const expected = [
+      'view_asistente',
+      'deploy_ota',
+      'export_data',
+      'manage_fichas',
+      'view_sales_status',
+      'view_historial_nv',
+      'view_dispatch_control'
+    ];
     const seen = new Set(result.unmappedRows.map((r) => r.permiso));
     for (const p of seen) expect(expected).toContain(p);
   });

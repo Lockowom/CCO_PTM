@@ -60,12 +60,9 @@ const ReceptionNacional = React.lazy(() => import('./pages/Inbound/ReceptionNaci
 
 // Intelligence Modules
 const Batches = React.lazy(() => import('./pages/Queries/Batches'));
-const SalesStatus = React.lazy(() => import('./pages/Queries/SalesStatus'));
 const Addresses = React.lazy(() => import('./pages/Queries/Addresses'));
 const WmsLocations = React.lazy(() => import('./pages/Queries/WmsLocations'));
-const HistorialNV = React.lazy(() => import('./pages/Queries/HistorialNV'));
 const Heatmap = React.lazy(() => import('./pages/Queries/Heatmap'));
-const DispatchControl = React.lazy(() => import('./pages/Queries/DispatchControl'));
 const ProductDatasheet = React.lazy(() => import('./pages/Queries/ProductDatasheet'));
 const ConsultaGrupo = React.lazy(() => import('./pages/Queries/ConsultaGrupo'));
 
@@ -618,14 +615,6 @@ function AppContent() {
               }
             />
             <Route
-              path="queries/sales-status"
-              element={
-                <ErrorBoundary>
-                  <SalesStatus />
-                </ErrorBoundary>
-              }
-            />
-            <Route
               path="queries/addresses"
               element={
                 <ErrorBoundary>
@@ -646,22 +635,6 @@ function AppContent() {
               element={
                 <ErrorBoundary>
                   <Heatmap />
-                </ErrorBoundary>
-              }
-            />
-            <Route
-              path="queries/historial-nv"
-              element={
-                <ErrorBoundary>
-                  <HistorialNV />
-                </ErrorBoundary>
-              }
-            />
-            <Route
-              path="queries/dispatch-control"
-              element={
-                <ErrorBoundary>
-                  <DispatchControl />
                 </ErrorBoundary>
               }
             />

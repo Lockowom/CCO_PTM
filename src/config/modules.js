@@ -38,11 +38,8 @@ export const APP_ROUTES = [
 
   // Intelligence
   { value: '/queries/batches', label: 'Consultas - Lotes/Series', module: 'queries' },
-  { value: '/queries/sales-status', label: 'Consultas - Estado N.V.', module: 'queries' },
   { value: '/queries/addresses', label: 'Consultas - Direcciones', module: 'queries' },
   { value: '/queries/locations', label: 'Consultas - Ubicaciones', module: 'queries' },
-  { value: '/queries/historial-nv', label: 'Consultas - Historial N.V.', module: 'queries' },
-  { value: '/queries/dispatch-control', label: 'Consultas - Control Despacho', module: 'queries' },
   { value: '/queries/datasheet', label: 'Consultas - Ficha Técnica', module: 'queries' },
   { value: '/queries/grupo', label: 'Consultas - Grupo por SKU', module: 'queries' },
 
@@ -255,10 +252,7 @@ export const APP_PERMISSIONS = [
     id: 'queries',
     label: 'Consultas',
     permissions: [
-      { id: 'view_historial_nv', label: 'Ver Historial N.V.' },
-      { id: 'view_dispatch_control', label: 'Control Despacho' },
       { id: 'view_batches', label: 'Ver Lotes/Series' },
-      { id: 'view_sales_status', label: 'Ver Estado N.V.' },
       { id: 'view_addresses', label: 'Ver Direcciones' },
       { id: 'view_locations', label: 'Ver Ubicaciones' },
       { id: 'view_fichas', label: 'Ver Ficha Técnica' },

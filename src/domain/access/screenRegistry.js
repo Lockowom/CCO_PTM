@@ -307,18 +307,6 @@ export const SCREEN_REGISTRY = [
     active: true
   },
   {
-    id: 'queries.sales-status',
-    module: 'queries',
-    label: 'Estado N.V.',
-    routes: ['/queries/sales-status'],
-    defaultPermission: 'view_sales_status',
-    risk: 'LOW',
-    privateBeta: false,
-    navigation: true,
-    mobileEnabled: false,
-    active: true
-  },
-  {
     id: 'queries.addresses',
     module: 'queries',
     label: 'Direcciones',
@@ -337,30 +325,6 @@ export const SCREEN_REGISTRY = [
     routes: ['/queries/locations'],
     defaultPermission: 'view_locations',
     risk: 'LOW',
-    privateBeta: false,
-    navigation: true,
-    mobileEnabled: false,
-    active: true
-  },
-  {
-    id: 'queries.historial-nv',
-    module: 'queries',
-    label: 'Historial N.V.',
-    routes: ['/queries/historial-nv'],
-    defaultPermission: 'view_historial_nv',
-    risk: 'LOW',
-    privateBeta: false,
-    navigation: true,
-    mobileEnabled: false,
-    active: true
-  },
-  {
-    id: 'queries.dispatch-control',
-    module: 'queries',
-    label: 'Control Despacho',
-    routes: ['/queries/dispatch-control'],
-    defaultPermission: 'view_dispatch_control',
-    risk: 'MEDIUM',
     privateBeta: false,
     navigation: true,
     mobileEnabled: false,

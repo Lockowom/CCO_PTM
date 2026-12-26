@@ -312,17 +312,6 @@ const Navbar = () => {
             { label: 'Ficha Técnica', path: '/queries/datasheet', icon: <ScanLine size={16} /> },
             { label: 'Grupo por SKU', path: '/queries/grupo', icon: <Tags size={16} /> },
             { label: 'Ubicaciones', path: '/queries/locations', icon: <MapPin size={16} /> },
-            {
-              label: 'Historial N.V.',
-              path: '/queries/historial-nv',
-              icon: <FileSearch size={16} />
-            },
-            { label: 'Estado N.V.', path: '/queries/sales-status', icon: <History size={16} /> },
-            {
-              label: 'Control Despacho',
-              path: '/queries/dispatch-control',
-              icon: <ClipboardCheck size={16} />
-            },
             { label: 'Direcciones', path: '/queries/addresses', icon: <Globe size={16} /> }
           ]
         },

@@ -54,7 +54,6 @@ export const PROFILES_V2 = [
       'inventory.analisis',
       'inventory.carteles',
       'queries.batches',
-      'queries.sales-status',
       'queries.locations',
       'queries.grupo'
     ],
@@ -104,7 +103,6 @@ export const PROFILES_V2 = [
       'queries.batches',
       'queries.addresses',
       'queries.locations',
-      'queries.historial-nv',
       'queries.datasheet',
       'queries.grupo',
       'quality.monitoreo',
@@ -118,7 +116,7 @@ export const PROFILES_V2 = [
     'COORDINADOR_DESPACHO',
     'Coordinador Despacho',
     null,
-    ['queries.dispatch-control', 'queries.sales-status', 'panel.nv.info'],
+    ['panel.nv.info'],
     'Sin rol TMS actual (módulo retirado, mig 102). Definición mínima a validar con el dueño del proceso.',
     { normalized: true }
   ),
@@ -144,7 +142,6 @@ export const PROFILES_V2 = [
       'queries.batches',
       'queries.addresses',
       'queries.locations',
-      'queries.historial-nv',
       'queries.grupo',
       'tms.control',
       'tms.pda'

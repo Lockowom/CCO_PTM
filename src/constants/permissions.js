@@ -15,20 +15,11 @@ export const ROUTE_PERMISSIONS = {
 
   // Queries
   '/queries/batches': ['view_batches'],
-  '/queries/sales-status': ['view_sales_status'],
   '/queries/addresses': ['view_addresses'],
   '/queries/locations': ['view_locations'],
   '/queries/heatmap': ['view_locations'],
-  '/queries/historial-nv': ['view_historial_nv'],
-  '/queries/dispatch-control': ['view_dispatch_control'],
   '/queries/datasheet': ['view_fichas'],
-  '/queries/grupo': [
-    'view_batches',
-    'view_fichas',
-    'view_stock',
-    'manage_inventory',
-    'view_sales_status'
-  ],
+  '/queries/grupo': ['view_batches', 'view_fichas', 'view_stock', 'manage_inventory'],
 
   // Inventario â€” Traspasos/Ajustes (mÃ³dulo integrado). Visible para bodega/inventario.
   // `view_traspasos` es el permiso PROPIO (casilla en Roles); los de bodega siguen

@@ -837,18 +837,6 @@ export const FUNCTION_REGISTRY = [
     deprecated: false
   },
   {
-    id: 'queries.sales-status.view',
-    screen: 'queries.sales-status',
-    module: 'queries',
-    label: 'Ver estado N.V.',
-    risk: 'LOW',
-    scopeAware: false,
-    auditRequired: false,
-    critical: false,
-    defaultAccess: 'DENY',
-    deprecated: false
-  },
-  {
     id: 'queries.addresses.view',
     screen: 'queries.addresses',
     module: 'queries',
@@ -866,30 +854,6 @@ export const FUNCTION_REGISTRY = [
     module: 'queries',
     label: 'Ver ubicaciones',
     risk: 'LOW',
-    scopeAware: false,
-    auditRequired: false,
-    critical: false,
-    defaultAccess: 'DENY',
-    deprecated: false
-  },
-  {
-    id: 'queries.historial-nv.view',
-    screen: 'queries.historial-nv',
-    module: 'queries',
-    label: 'Ver historial N.V.',
-    risk: 'LOW',
-    scopeAware: false,
-    auditRequired: false,
-    critical: false,
-    defaultAccess: 'DENY',
-    deprecated: false
-  },
-  {
-    id: 'queries.dispatch-control.view',
-    screen: 'queries.dispatch-control',
-    module: 'queries',
-    label: 'Ver control despacho',
-    risk: 'MEDIUM',
     scopeAware: false,
     auditRequired: false,
     critical: false,
