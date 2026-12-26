@@ -361,7 +361,7 @@ const Navbar = () => {
           modules: [
             {
               label: 'Panel de Rendiciones',
-              path: '/admin/rendiciones',
+              path: '/gestion/rendiciones',
               icon: <WalletCards size={16} />
             }
           ]

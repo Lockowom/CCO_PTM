@@ -165,7 +165,7 @@ export const ROUTE_PERMISSIONS = {
   '/admin/flujo-maestro': ['view_workflows', 'manage_workflows'],
   '/admin/eventos': ['view_eventos', 'manage_eventos'],
   '/admin/api': ['view_api', 'manage_api'],
-  '/admin/rendiciones': ['view_rendiciones', 'manage_rendiciones']
+  '/gestion/rendiciones': ['view_rendiciones', 'manage_rendiciones']
 };
 
 // Piloto privado (PR-015B): Coordinación de Rutas es un módulo en PRIVATE BETA.

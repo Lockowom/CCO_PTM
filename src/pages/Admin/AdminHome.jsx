@@ -77,7 +77,7 @@ const DOMAINS = [
         icon: FileUp
       },
       {
-        path: '/admin/rendiciones',
+        path: '/gestion/rendiciones',
         title: 'Rendiciones',
         description: 'Revisión, edición y exportación de gastos.',
         icon: Receipt

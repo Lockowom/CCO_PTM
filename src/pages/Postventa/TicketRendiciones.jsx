@@ -239,7 +239,7 @@ export default function TicketRendiciones({
 
           <a
             className="mt-3 inline-block text-xs font-bold text-blue-700 underline"
-            href="/admin/rendiciones"
+            href="/gestion/rendiciones"
           >
             Abrir módulo Rendiciones
           </a>

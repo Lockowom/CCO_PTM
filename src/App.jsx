@@ -943,12 +943,16 @@ function AppContent() {
               }
             />
             <Route
-              path="admin/rendiciones"
+              path="gestion/rendiciones"
               element={
                 <ErrorBoundary>
                   <Rendiciones />
                 </ErrorBoundary>
               }
+            />
+            <Route
+              path="admin/rendiciones"
+              element={<Navigate to="/gestion/rendiciones" replace />}
             />
           </Route>
 

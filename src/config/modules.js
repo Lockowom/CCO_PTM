@@ -187,7 +187,7 @@ export const APP_ROUTES = [
   { value: '/admin/eventos', label: 'Admin - Eventos y Notificaciones', module: 'admin' },
   { value: '/admin/api', label: 'Admin - API de Operaciones', module: 'admin' },
   // Rendiciones
-  { value: '/admin/rendiciones', label: 'Rendiciones - Panel de Rendiciones', module: 'rendiciones' }
+  { value: '/gestion/rendiciones', label: 'Rendiciones - Panel de Rendiciones', module: 'rendiciones' }
 ];
 
 export const APP_PERMISSIONS = [

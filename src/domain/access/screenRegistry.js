@@ -606,7 +606,7 @@ export const SCREEN_REGISTRY = [
     id: 'admin.rendiciones',
     module: 'rendiciones',
     label: 'Rendiciones',
-    routes: ['/admin/rendiciones'],
+    routes: ['/gestion/rendiciones'],
     defaultPermission: 'view_rendiciones',
     risk: 'HIGH',
     privateBeta: false,
