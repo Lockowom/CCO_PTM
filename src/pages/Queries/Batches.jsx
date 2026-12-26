@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import {
   Search,
   Barcode,
@@ -11,7 +11,9 @@ import {
   Filter,
   Zap,
   Clock,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle,
+  ArrowUpDown
 } from 'lucide-react';
 import { supabase } from '../../supabase';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +21,42 @@ import gsap from 'gsap';
 import StockFreshness from '../../components/StockFreshness';
 import { STOCK_TABLES } from '../../hooks/useStockFreshness';
 import { getBatchStockStates } from './batchesStockStates';
+import {
+  EXPORT_COLUMNS_BY_TAB,
+  getFefoStatus,
+  matchesSubFilter,
+  sortRowsFefo
+} from './batchesFefo';
+
+const ExpiryBadge = ({ date }) => {
+  if (!date) return null;
+  const fefo = getFefoStatus(date);
+  const styles = {
+    expired: 'bg-red-600 text-white border-red-700',
+    critical: 'bg-amber-500 text-white border-amber-600',
+    warning: 'bg-amber-50 text-amber-800 border-amber-300',
+    ok: 'bg-slate-900 text-white border-slate-800',
+    none: 'bg-slate-100 text-slate-600 border-slate-200'
+  };
+  return (
+    <div
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider w-fit ${styles[fefo.level]}`}
+      title={fefo.label}
+    >
+      {fefo.level === 'expired' || fefo.level === 'critical' ? (
+        <AlertTriangle size={12} className="shrink-0" />
+      ) : (
+        <Clock size={12} className="shrink-0" />
+      )}
+      <span>Vence: {date}</span>
+      {fefo.level !== 'none' && fefo.level !== 'ok' && (
+        <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[9px] font-black">
+          {fefo.shortLabel}
+        </span>
+      )}
+    </div>
+  );
+};
 
 // Componente para resaltar el texto buscado
 const HighlightText = ({ text, highlight }) => {
@@ -179,15 +217,57 @@ const Batches = () => {
     enabled: !!submittedTerm
   });
 
-  const currentData = data || { partidas: [], series: [], farmapack: [], pesos: [] };
+  const [fefoSort, setFefoSort] = useState(true);
+  const [onlyExpiring, setOnlyExpiring] = useState(false);
+  const lastAutoSwitchedQueryRef = useRef('');
+
+  const currentData = useMemo(
+    () => data || { partidas: [], series: [], farmapack: [], pesos: [] },
+    [data]
+  );
   const searched = !!submittedTerm;
 
-  const TABS = [
-    { id: 'partidas', label: 'Partidas / Lotes', icon: Layers, color: 'orange' },
-    { id: 'series', label: 'Series / SN', icon: Barcode, color: 'amber' },
-    { id: 'farmapack', label: 'Farmapack', icon: Package, color: 'emerald' },
-    { id: 'pesos', label: 'Pesos / Cubicaje', icon: Scale, color: 'blue' }
-  ];
+  const TABS = useMemo(
+    () => [
+      { id: 'partidas', label: 'Partidas / Lotes', icon: Layers, color: 'orange' },
+      { id: 'series', label: 'Series / SN', icon: Barcode, color: 'amber' },
+      { id: 'farmapack', label: 'Farmapack', icon: Package, color: 'emerald' },
+      { id: 'pesos', label: 'Pesos / Cubicaje', icon: Scale, color: 'blue' }
+    ],
+    []
+  );
+
+  // Al terminar una búsqueda nueva, si la pestaña activa no tiene resultados pero otra sí,
+  // saltar automáticamente a la primera pestaña que sí trajo registros.
+  useEffect(() => {
+    if (!submittedTerm || !data) return;
+    if (lastAutoSwitchedQueryRef.current === submittedTerm) return;
+    lastAutoSwitchedQueryRef.current = submittedTerm;
+    const currentCount = data[activeTab]?.length || 0;
+    if (currentCount === 0) {
+      const firstWithData = TABS.find((t) => (data[t.id]?.length || 0) > 0);
+      if (firstWithData) setActiveTab(firstWithData.id);
+    }
+  }, [submittedTerm, data, activeTab, TABS]);
+
+  const supportsFefo = activeTab === 'partidas' || activeTab === 'farmapack';
+
+  const visibleRows = useMemo(() => {
+    let rows = currentData[activeTab] || [];
+    if (subFilter.trim()) {
+      rows = rows.filter((row) => matchesSubFilter(row, activeTab, subFilter));
+    }
+    if (supportsFefo && onlyExpiring) {
+      rows = rows.filter((row) => {
+        const lvl = getFefoStatus(row.fecha_vencimiento).level;
+        return lvl === 'expired' || lvl === 'critical' || lvl === 'warning';
+      });
+    }
+    if (supportsFefo && fefoSort) {
+      rows = sortRowsFefo(rows);
+    }
+    return rows;
+  }, [currentData, activeTab, subFilter, supportsFefo, onlyExpiring, fefoSort]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -199,25 +279,26 @@ const Batches = () => {
     setSearchTerm('');
     setSubmittedTerm('');
     setSubFilter('');
+    setOnlyExpiring(false);
+    lastAutoSwitchedQueryRef.current = '';
   };
 
   const handleExport = () => {
-    const activeData = currentData[activeTab];
-    if (!activeData || activeData.length === 0) return;
+    if (!visibleRows || visibleRows.length === 0) return;
 
-    const columns = TABLE_CONFIG[activeTab];
+    const columns = EXPORT_COLUMNS_BY_TAB[activeTab] || [];
     const headers = columns.map((c) => c.header);
 
     const csvContent = [
       headers.join(';'),
-      ...activeData.map((row) => {
-        return columns
+      ...visibleRows.map((row) =>
+        columns
           .map((col) => {
-            let val = row[col.accessor] || '';
-            return `="${String(val).replace(/"/g, '""')}"`;
+            const val = col.get(row);
+            return `="${String(val ?? '').replace(/"/g, '""')}"`;
           })
-          .join(';');
-      })
+          .join(';')
+      )
     ].join('\n');
 
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -256,10 +337,6 @@ const Batches = () => {
         header: 'Estado Crítico',
         accessor: 'disponible',
         render: (r) => {
-          const hasExpiry = r.fecha_vencimiento;
-          const isExpired = hasExpiry && new Date(r.fecha_vencimiento) < new Date();
-          // Chip de lote, visible en móvil (donde la columna Partida/Lote se corta):
-          // diferencia las filas del mismo SKU y evita que parezcan duplicados.
           const lote = String(r.partida || '').trim();
           return (
             <div className="flex flex-col gap-2 min-w-[160px]">
@@ -272,14 +349,7 @@ const Batches = () => {
                   {lote || 'Sin lote'}
                 </span>
               </div>
-              {hasExpiry && (
-                <div
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider ${isExpired ? 'bg-red-600 text-white border-red-700 animate-bounce' : 'bg-slate-900 text-white border-slate-800'}`}
-                >
-                  <Clock size={12} />
-                  Vence: {r.fecha_vencimiento}
-                </div>
-              )}
+              {r.fecha_vencimiento && <ExpiryBadge date={r.fecha_vencimiento} />}
             </div>
           );
         }
@@ -438,11 +508,12 @@ const Batches = () => {
       {
         header: 'Vencimiento',
         accessor: 'fecha_vencimiento',
-        render: (r) => (
-          <span className="text-xs font-black text-slate-700 whitespace-nowrap">
-            {r.fecha_vencimiento || '-'}
-          </span>
-        )
+        render: (r) =>
+          r.fecha_vencimiento ? (
+            <ExpiryBadge date={r.fecha_vencimiento} />
+          ) : (
+            <span className="text-xs font-bold text-slate-400">—</span>
+          )
       },
       {
         header: 'Disp.',
@@ -717,8 +788,38 @@ const Batches = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-80 group">
+                  <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
+                    {supportsFefo && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setFefoSort((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                            fefoSort
+                              ? 'bg-orange-50 border-orange-400 text-orange-700'
+                              : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                          }`}
+                          title="Ordenar primero los lotes que vencen antes (FEFO)"
+                        >
+                          <ArrowUpDown size={13} />
+                          <span>FEFO</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOnlyExpiring((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                            onlyExpiring
+                              ? 'bg-amber-500 border-amber-600 text-white'
+                              : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                          }`}
+                          title="Mostrar solo vencidos o próximos a vencer (≤ 90 días)"
+                        >
+                          <AlertTriangle size={13} />
+                          <span>≤90d / Vencidos</span>
+                        </button>
+                      </>
+                    )}
+                    <div className="relative flex-1 sm:w-72 group">
                       <div className="absolute -inset-1 bg-gradient-to-r from-orange-500/20 to-amber-500/20 rounded-xl sm:rounded-2xl blur opacity-0 group-focus-within:opacity-100 transition-opacity" />
                       <div className="relative">
                         <Filter
@@ -727,7 +828,7 @@ const Batches = () => {
                         />
                         <input
                           type="text"
-                          placeholder="Filtrar..."
+                          placeholder="Filtrar SKU, producto, lote..."
                           value={subFilter}
                           onChange={(e) => setSubFilter(e.target.value)}
                           className="w-full pl-9 sm:pl-12 pr-4 sm:pr-10 py-3 sm:py-4 bg-slate-50/50 border border-slate-100 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold focus:bg-white focus:border-orange-500 outline-none transition-all"
@@ -736,10 +837,11 @@ const Batches = () => {
                     </div>
                     <button
                       onClick={handleExport}
-                      className="group bg-slate-900 text-white hover:bg-orange-600 px-4 sm:px-10 py-3 sm:py-4 rounded-xl sm:rounded-2xl text-[10px] font-black uppercase tracking-[0.1em] sm:tracking-[0.2em] flex items-center gap-2 sm:gap-4 transition-all shadow-2xl hover:-translate-y-1 active:scale-95 active:translate-y-0 flex-shrink-0"
+                      disabled={visibleRows.length === 0}
+                      className="group bg-slate-900 text-white hover:bg-orange-600 disabled:opacity-40 px-4 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl text-[10px] font-black uppercase tracking-[0.1em] sm:tracking-[0.2em] flex items-center gap-2 sm:gap-3 transition-all shadow-2xl hover:-translate-y-1 active:scale-95 active:translate-y-0 flex-shrink-0"
                     >
                       <Download size={16} className="group-hover:bounce" />
-                      <span className="hidden sm:inline">Exportar</span>
+                      <span className="hidden sm:inline">Exportar ({visibleRows.length})</span>
                     </button>
                   </div>
                 </div>
@@ -761,18 +863,9 @@ const Batches = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-50">
-                        {(subFilter
-                          ? currentData[activeTab].filter((row) =>
-                              TABLE_CONFIG[activeTab].some((col) =>
-                                String(row[col.accessor] || '')
-                                  .toLowerCase()
-                                  .includes(subFilter.toLowerCase())
-                              )
-                            )
-                          : currentData[activeTab]
-                        ).map((row, idx) => (
+                        {visibleRows.map((row, idx) => (
                           <tr
-                            key={idx}
+                            key={row.id || `${row.codigo_producto}-${row.partida || row.serie || row.lote || idx}`}
                             className="result-item hover:bg-slate-50/50 transition-colors group"
                           >
                             {TABLE_CONFIG[activeTab].map((col, cIdx) => (
@@ -791,7 +884,7 @@ const Batches = () => {
                       </tbody>
                     </table>
                   </div>
-                  {(!currentData[activeTab] || currentData[activeTab].length === 0) && (
+                  {visibleRows.length === 0 && (
                     <div className="py-20 flex flex-col items-center justify-center text-center">
                       <div className="bg-slate-50 p-6 rounded-full mb-4">
                         <Search size={40} className="text-slate-200" />

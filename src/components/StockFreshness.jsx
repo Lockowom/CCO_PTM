@@ -1,14 +1,15 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  PackageCheck,
   AlertTriangle,
-  Clock,
-  User,
-  CalendarClock,
   ArrowRight,
   CheckCircle2,
-  ShieldAlert
+  Clock,
+  Layers,
+  Barcode,
+  Package,
+  Scale,
+  User
 } from 'lucide-react';
 import {
   useStockFreshness,
@@ -18,180 +19,141 @@ import {
 } from '../hooks/useStockFreshness';
 import { useAuth } from '../context/AuthContext';
 
-const fmtDate = (d) =>
+const TABLE_META = [
+  { key: 'tms_partidas', label: 'Partidas / Lotes', icon: Layers },
+  { key: 'tms_series', label: 'Series / SN', icon: Barcode },
+  { key: 'tms_farmapack', label: 'Farmapack', icon: Package },
+  { key: 'tms_pesos', label: 'Pesos / Cubicaje', icon: Scale }
+];
+
+const fmtShortDateTime = (d) =>
   new Intl.DateTimeFormat('es-CL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
+    timeZone: 'America/Santiago',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
   }).format(d);
-const fmtTime = (d) =>
-  new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
 
-// Firma "Tío Inventario" con letras en ola + degradado animado
-const AnimatedSignature = ({ text }) => (
-  <span className="ti-signature font-black tracking-tight text-2xl sm:text-3xl">
-    {text.split('').map((ch, i) =>
-      ch === ' ' ? (
-        <span key={i}>&nbsp;</span>
-      ) : (
-        <span key={i} className="ti-letter" style={{ animationDelay: `${i * 0.06}s` }}>
-          {ch}
-        </span>
-      )
-    )}
-  </span>
-);
-
-const StockFreshness = ({ table, label }) => {
+const StockFreshness = ({ table }) => {
   const navigate = useNavigate();
   const { user, hasPermission } = useAuth();
   const { data: latest } = useStockFreshness();
 
-  // Solo quien puede usar la Carga Masiva debe ver el botón que lleva ahí; al resto
-  // mostrarle el CTA solo provocaría una pantalla de "Acceso Denegado".
   const canImport =
     user?.rol === 'ADMIN' || user?.es_admin_delegado || hasPermission('manage_data_import');
 
-  const info = useMemo(() => {
-    const rec = latest?.[table];
-    const lastUpdate = rec?.fecha_carga ? new Date(rec.fecha_carga) : null;
+  const { items, staleCount } = useMemo(() => {
     const cycleStart = getCycleStart();
-    const aplica24h = TABLES_24H.includes(table);
-    const isFresh = lastUpdate ? lastUpdate >= cycleStart : false;
-    const isStale = aplica24h && (!lastUpdate || !isFresh);
-    return { rec, lastUpdate, isStale, aplica24h };
-  }, [latest, table]);
-
-  const { rec, lastUpdate, isStale, aplica24h } = info;
+    const list = TABLE_META.map((meta) => {
+      const rec = latest?.[meta.key];
+      const lastUpdate = rec?.fecha_carga ? new Date(rec.fecha_carga) : null;
+      const aplica24h = TABLES_24H.includes(meta.key);
+      const isFresh = lastUpdate ? lastUpdate >= cycleStart : false;
+      const isStale = aplica24h && (!lastUpdate || !isFresh);
+      return { ...meta, rec, lastUpdate, aplica24h, isStale };
+    });
+    return {
+      items: list,
+      staleCount: list.filter((x) => x.isStale).length
+    };
+  }, [latest]);
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-8 mt-4 sm:mt-6 space-y-4">
-      {/* ── Tarjeta vistosa: última actualización ── */}
-      <div
-        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border shadow-[0_18px_45px_-20px_rgba(0,0,0,0.25)]
-        ${
-          isStale
-            ? 'border-red-200 bg-gradient-to-br from-red-50 via-orange-50 to-white'
-            : 'border-emerald-200 bg-gradient-to-br from-emerald-50 via-teal-50 to-white'
-        }`}
-      >
-        <div
-          className={`absolute -right-10 -top-10 w-40 h-40 rounded-full blur-3xl opacity-40 ${isStale ? 'bg-red-300' : 'bg-emerald-300'}`}
-        />
-        <div className="relative p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
-          <div
-            className={`shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white shadow-lg
-            ${isStale ? 'bg-gradient-to-br from-red-500 to-orange-500' : 'bg-gradient-to-br from-emerald-500 to-teal-500'}`}
-          >
-            {isStale ? <ShieldAlert size={26} /> : <PackageCheck size={26} />}
+    <div className="max-w-7xl mx-auto px-3 sm:px-8 mt-4 sm:mt-5 space-y-3">
+      {/* Barra consolidada de frescura de las 4 tablas */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white/90 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700">
+            <Clock size={14} className="text-orange-500 shrink-0" />
+            <span>Estado del stock diario</span>
+            <span className="text-[11px] font-semibold text-slate-400">
+              · Corte {RESET_LABEL} hrs CL (días hábiles)
+            </span>
           </div>
 
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
-                Estado del stock · {label}
-              </p>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider border
-                ${
-                  isStale
-                    ? 'bg-red-100 text-red-700 border-red-300'
-                    : 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                }`}
-              >
-                {aplica24h ? (isStale ? 'Desactualizado' : 'Al día') : 'Informativo'}
+          {staleCount > 0 ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-[11px] font-extrabold text-red-700">
+                <AlertTriangle size={12} />
+                {staleCount === 1
+                  ? '1 tabla pendiente de carga'
+                  : `${staleCount} tablas pendientes de carga`}
               </span>
-            </div>
-
-            {lastUpdate ? (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-x-6 gap-y-1">
-                <div className="flex items-center gap-2 text-slate-800">
-                  <CalendarClock size={16} className="text-slate-400 shrink-0" />
-                  <span className="font-bold capitalize text-sm sm:text-base truncate">
-                    {fmtDate(lastUpdate)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-700">
-                  <Clock size={15} className="text-slate-400 shrink-0" />
-                  <span className="font-extrabold tabular-nums text-sm sm:text-base">
-                    {fmtTime(lastUpdate)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-700">
-                  <User size={15} className="text-slate-400 shrink-0" />
-                  <span className="font-bold text-sm sm:text-base truncate">
-                    {rec.usuario_nombre || 'Desconocido'}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-slate-500 font-semibold text-sm">
-                Aún no hay registros de carga para esta tabla.
-              </p>
-            )}
-
-            {aplica24h && (
-              <p className="mt-1.5 text-[11px] sm:text-xs font-semibold text-slate-400 flex items-center gap-1.5">
-                <Clock size={12} /> Vigencia: ciclo diario de{' '}
-                <span className="font-black text-slate-500">
-                  {RESET_LABEL} a {RESET_LABEL} hrs
+              {canImport ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/inbound/data-import')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 px-3 py-1.5 text-[11px] font-black text-white shadow-xs transition-all cursor-pointer"
+                >
+                  Actualizar stock <ArrowRight size={13} />
+                </button>
+              ) : (
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Avisa a Inventario para cargar el stock del día
                 </span>
-              </p>
-            )}
-          </div>
-
-          {!isStale && aplica24h && (
-            <div className="hidden sm:flex items-center gap-2 text-emerald-600 font-black text-sm shrink-0">
-              <CheckCircle2 size={18} /> Vigente
+              )}
             </div>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+              <CheckCircle2 size={12} />
+              Stock al día
+            </span>
           )}
         </div>
-      </div>
 
-      {/* ── Aviso prominente: stock desactualizado ── */}
-      {isStale && (
-        <div className="ti-banner-glow relative overflow-hidden rounded-2xl sm:rounded-3xl border-2 border-red-300 bg-white">
-          <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-amber-400 via-red-500 to-orange-500" />
-          <div className="p-5 sm:p-8 text-center">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-50 border-2 border-red-200 mb-4">
-              <AlertTriangle className="text-red-500 animate-bounce" size={28} />
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 tracking-tight">
-              Favor actualizar stock
-            </h2>
-            <p className="text-slate-600 font-semibold max-w-xl mx-auto leading-relaxed">
-              El stock se encuentra <span className="text-red-600 font-black">desactualizado</span>.
-              Tiene un límite de vigencia de{' '}
-              <span className="font-black text-slate-800">24 horas</span> y se limpia automáticamente
-              cada día a las <span className="font-black text-slate-800">{RESET_LABEL} hrs</span>.
-            </p>
-
-            {canImport ? (
-              <button
-                onClick={() => navigate('/inbound/data-import')}
-                className="mt-5 inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-black rounded-xl shadow-lg shadow-red-500/20 hover:-translate-y-0.5 active:scale-95 transition-all"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const isSelected = table === item.key;
+            return (
+              <div
+                key={item.key}
+                className={`rounded-xl border px-3 py-2.5 transition-all ${
+                  item.isStale
+                    ? 'border-red-200 bg-red-50/50'
+                    : item.aplica24h
+                      ? 'border-emerald-200/80 bg-emerald-50/40'
+                      : 'border-slate-200/80 bg-slate-50/60'
+                } ${isSelected ? 'ring-2 ring-orange-400/60' : ''}`}
               >
-                Actualizar ahora <ArrowRight size={18} />
-              </button>
-            ) : (
-              <p className="mt-5 inline-flex items-center gap-2 px-5 py-3 bg-slate-50 border border-slate-200 text-slate-600 font-bold rounded-xl text-sm">
-                <Clock size={16} className="text-slate-400" />
-                Avisa al encargado de inventario para actualizar el stock.
-              </p>
-            )}
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-slate-800 truncate">
+                    <Icon size={13} className="text-slate-500 shrink-0" />
+                    {item.label}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-black uppercase tracking-wider shrink-0 ${
+                      item.isStale
+                        ? 'bg-red-100 text-red-700'
+                        : item.aplica24h
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {item.aplica24h ? (item.isStale ? 'Desact.' : 'Al día') : 'Maestro'}
+                  </span>
+                </div>
 
-            {/* Firma animada */}
-            <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col items-center">
-              <span className="text-[11px] font-bold uppercase tracking-[0.3em] text-slate-400 mb-0.5">
-                Atte
-              </span>
-              <AnimatedSignature text="Tío Inventario" />
-            </div>
-          </div>
+                {item.lastUpdate ? (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span className="font-bold tabular-nums truncate">
+                      {fmtShortDateTime(item.lastUpdate)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-slate-500 truncate max-w-[110px]">
+                      <User size={11} className="shrink-0" />
+                      {item.rec?.usuario_nombre || '—'}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] font-semibold text-slate-400">Sin cargas</p>
+                )}
+              </div>
+            );
+          })}
         </div>
-      )}
+      </div>
     </div>
   );
 };
