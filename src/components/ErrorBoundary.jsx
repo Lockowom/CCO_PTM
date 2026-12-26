@@ -2,10 +2,17 @@ import { Component } from 'react';
 import { AlertTriangle, RefreshCcw } from 'lucide-react';
 import { Logger } from '../lib/logger';
 
+const CHUNK_ERROR_RE =
+  /Unable to preload CSS|Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk \d+ failed|dynamically imported module/i;
+
+function isStaleChunkError(error) {
+  return CHUNK_ERROR_RE.test(String(error?.message || error || ''));
+}
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, errorInfo: null };
+    this.state = { hasError: false, error: null, errorInfo: null, reloading: false };
   }
 
   static getDerivedStateFromError(error) {
@@ -13,6 +20,17 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    if (isStaleChunkError(error) && typeof window !== 'undefined') {
+      const key = 'cco_chunk_reload_ts';
+      const last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last > 15000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        this.setState({ reloading: true });
+        window.location.reload();
+        return;
+      }
+    }
+
     this.setState({ errorInfo });
     Logger.error(error, {
       kind: 'frontend',
@@ -28,6 +46,17 @@ class ErrorBoundary extends Component {
   }
 
   render() {
+    if (this.state.reloading) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 p-4">
+          <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold text-slate-600">
+            Actualizando a la nueva versión de CCO…
+          </p>
+        </div>
+      );
+    }
+
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
