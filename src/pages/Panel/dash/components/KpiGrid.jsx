@@ -15,8 +15,8 @@ export default function KpiGrid({ kpis, onDetalle }) {
       />
       <KPICard
         title="Tardanza Prom."
-        value={`${kpis?.leadTimeTardanza} días`}
-        subtitle="Solo entregas tardías"
+        value={`${kpis?.leadTimeTardanza} d háb.`}
+        subtitle="Solo tardías (sin feriados CL)"
         color="#c62828"
         icon="🕐"
         onClick={() => onDetalle('TARDIAS')}
@@ -24,7 +24,7 @@ export default function KpiGrid({ kpis, onDetalle }) {
       <KPICard
         title="A Tiempo"
         value={`${kpis?.pctAtiempo}%`}
-        subtitle="Entregado ≤ compromiso"
+        subtitle="Despacho ≤ compromiso hábil"
         color="#2e7d32"
         icon="✅"
         onClick={() => onDetalle('ATIEMPO')}

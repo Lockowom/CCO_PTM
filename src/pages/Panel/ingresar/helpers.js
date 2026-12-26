@@ -19,39 +19,20 @@ export function fmtFechaCL(v, fallback = '—') {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(v);
 }
 
+import { sumarDiasHabilesChile, calcFechaCompromisoChile } from '../../../lib/feriadosChile';
+
 /**
- * Suma `days` días hábiles (lun–vie) a `startDate`.
- * Si `startDate` cae en fin de semana, avanza al lunes antes de contar.
+ * Suma `days` días hábiles de Chile (lun–vie, excluyendo feriados oficiales).
+ * Si `startDate` cae en fin de semana o feriado, avanza al próximo día hábil.
  */
 export function addBusinessDays(startDate, days) {
-  const result = new Date(startDate);
-  let added = 0;
-  // Si cae en sábado o domingo, avanzar al lunes
-  const dow = result.getDay();
-  if (dow === 0) result.setDate(result.getDate() + 1);
-  else if (dow === 6) result.setDate(result.getDate() + 2);
-
-  while (added < days) {
-    result.setDate(result.getDate() + 1);
-    const d = result.getDay();
-    if (d !== 0 && d !== 6) added++;
-  }
-  return result;
+  return sumarDiasHabilesChile(startDate, days);
 }
 
 /**
- * Calcula la fecha compromiso: base + 2 días hábiles.
+ * Calcula la fecha compromiso: base + 2 días hábiles chilenos (sin feriados).
  * Prioridad: `fechaAprobacionReal` > `fechaAprobacion`.
- * Devuelve YYYY-MM-DD o "" si no hay fecha base.
  */
 export function calcFechaCompromiso(fechaAprobacion, fechaAprobacionReal) {
-  const base = fechaAprobacionReal || fechaAprobacion;
-  if (!base) return '';
-  const d = new Date(base + 'T12:00:00');
-  if (isNaN(d.getTime())) return '';
-  const result = addBusinessDays(d, 2);
-  const y = result.getFullYear();
-  const m = String(result.getMonth() + 1).padStart(2, '0');
-  const day = String(result.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return calcFechaCompromisoChile(fechaAprobacion, fechaAprobacionReal, 2);
 }

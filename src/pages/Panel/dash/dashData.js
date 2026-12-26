@@ -1,5 +1,16 @@
 import { supabase } from '../../../supabase';
-import { ESTADOS, ESTADO_MIGRACION, calcFechaCompromiso, soloFecha, sumaDias } from './dashHelpers';
+import {
+  ESTADOS,
+  ESTADO_MIGRACION,
+  calcFechaCompromiso,
+  soloFecha,
+  hoyChile
+} from './dashHelpers';
+import {
+  contarDiasHabilesChile,
+  sumarDiasHabilesChile,
+  normalizeIsoDate
+} from '../../../lib/feriadosChile';
 import { Logger } from '../../../lib/logger';
 import { WEEKLY_TREND_RELIABLE_FROM } from './weeklyTrendConfig';
 
@@ -150,15 +161,11 @@ function dentroRangoAprob(r, from, to) {
   return key >= from && key <= to;
 }
 
-// Días entre dos fechas (b - a). Descarta nulos, fechas inválidas, negativos
-// y outliers > 365 días (datos sucios) para no contaminar los promedios.
+// Días hábiles de Chile entre dos fechas (b - a), excluyendo fines de semana y
+// feriados oficiales. Descarta nulos, negativos y outliers > 260 días hábiles.
 function diffDias(a, b) {
-  if (!a || !b) return null;
-  const t1 = new Date(a).getTime();
-  const t2 = new Date(b).getTime();
-  if (isNaN(t1) || isNaN(t2)) return null;
-  const d = (t2 - t1) / (1000 * 60 * 60 * 24);
-  if (d < 0 || d > 365) return null;
+  const d = contarDiasHabilesChile(a, b);
+  if (d === null || d < 0 || d > 260) return null;
   return d;
 }
 
@@ -234,21 +241,23 @@ function fechaSalidaProceso(r) {
   return r.fecha_shipping || r.fecha_en_ruta || r.fecha_entregado || r.fecha_despacho || null;
 }
 
-// Fecha promesa efectiva para logística: MAX(compromiso, aprobación).
+// Fecha promesa efectiva para logística: MAX(compromiso, aprobación) + pausa en días hábiles CL.
 function fechaPromesaEfectiva(r) {
-  const comp =
-    r.fecha_compromiso || calcFechaCompromiso(r.fecha_aprobacion, r.fecha_aprobacion_real);
+  const comp = normalizeIsoDate(
+    r.fecha_compromiso || calcFechaCompromiso(r.fecha_aprobacion, r.fecha_aprobacion_real)
+  );
   if (!comp) return null;
-  const aprob = fechaAprobEfectiva(r);
+  const aprob = normalizeIsoDate(fechaAprobEfectiva(r));
   const pausaDias = Math.ceil(Math.max(0, Number(r.shipping_pausa_total_segundos) || 0) / 86400);
-  const ajustarPausa = (fecha) =>
-    pausaDias > 0 ? sumaDias(String(fecha).slice(0, 10), pausaDias) : String(fecha).slice(0, 10);
+  const ajustarPausa = (fechaIso) => {
+    if (pausaDias <= 0) return fechaIso;
+    const shifted = sumarDiasHabilesChile(fechaIso, pausaDias);
+    return normalizeIsoDate(shifted) || fechaIso;
+  };
   if (!aprob) return { fecha: ajustarPausa(comp), diasAtraso: 0, pausaDias };
-  const compMs = new Date(comp).getTime();
-  const aprobMs = new Date(aprob).getTime();
-  if (aprobMs > compMs) {
-    const diasAtraso = Math.round((aprobMs - compMs) / (1000 * 60 * 60 * 24));
-    return { fecha: ajustarPausa(aprob.split('T')[0]), diasAtraso, pausaDias };
+  if (aprob > comp) {
+    const diasAtraso = Math.max(0, contarDiasHabilesChile(comp, aprob) || 0);
+    return { fecha: ajustarPausa(aprob), diasAtraso, pausaDias };
   }
   return { fecha: ajustarPausa(comp), diasAtraso: 0, pausaDias };
 }
@@ -262,15 +271,18 @@ function evaluaFillRate(r, hoyMs) {
   if (esPausaSlaActiva(r)) return null;
   const promesa = fechaPromesaEfectiva(r);
   if (!promesa) return null;
-  const comp = new Date(promesa.fecha + 'T23:59:59').getTime();
+  const hoyIso =
+    typeof hoyMs === 'number'
+      ? new Date(hoyMs).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+      : hoyChile();
 
   if (ESTADOS_PRE_SHIPPING.includes(r.estado || '')) {
-    return hoyMs > comp ? false : null;
+    return hoyIso > promesa.fecha ? false : null;
   }
 
-  const salida = fechaSalidaProceso(r);
-  if (!salida) return null;
-  return new Date(salida).getTime() <= comp;
+  const salidaIso = normalizeIsoDate(fechaSalidaProceso(r));
+  if (!salidaIso) return null;
+  return salidaIso <= promesa.fecha;
 }
 
 // Devuelve el lunes (YYYY-MM-DD) de la semana de `fechaStr`.
@@ -348,10 +360,8 @@ export function construirTendenciaSemanal(aprobadasRows, entregadasRows, ahoraMs
     if (r.fecha_despacho) {
       const promesa = fechaPromesaEfectiva(r);
       if (promesa) {
-        const tardDays =
-          (new Date(r.fecha_despacho).getTime() - new Date(promesa.fecha).getTime()) /
-          (1000 * 60 * 60 * 24);
-        if (tardDays > 0 && tardDays <= 30) week.tardanza.push(tardDays);
+        const tardDays = contarDiasHabilesChile(promesa.fecha, r.fecha_despacho);
+        if (tardDays !== null && tardDays > 0 && tardDays <= 30) week.tardanza.push(tardDays);
       }
     }
   });
@@ -825,10 +835,8 @@ export async function fetchDashboardData(dateFrom, dateTo, { force = false } = {
         entregadosConFechas.forEach((r) => {
           const promesa = fechaPromesaEfectiva(r);
           if (!promesa) return;
-          const despacho = new Date(r.fecha_despacho);
-          const compromiso = new Date(promesa.fecha);
-          const diffDays = (despacho.getTime() - compromiso.getTime()) / (1000 * 60 * 60 * 24);
-          if (Math.abs(diffDays) > 30) return;
+          const diffDays = contarDiasHabilesChile(promesa.fecha, r.fecha_despacho);
+          if (diffDays === null || Math.abs(diffDays) > 30) return;
           if (diffDays > 0) {
             tardanzaSum += diffDays;
             tardanzaCount++;
@@ -1010,10 +1018,8 @@ export async function fetchDashboardData(dateFrom, dateTo, { force = false } = {
             ltWeeks[weekKey] = { tardanzaSum: 0, tardanzaCount: 0, atiempoCount: 0 };
           const promesa = fechaPromesaEfectiva(r);
           if (!promesa) return;
-          const desp = new Date(r.fecha_despacho);
-          const comp = new Date(promesa.fecha);
-          const dias = (desp.getTime() - comp.getTime()) / (1000 * 60 * 60 * 24);
-          if (Math.abs(dias) > 30) return;
+          const dias = contarDiasHabilesChile(promesa.fecha, r.fecha_despacho);
+          if (dias === null || Math.abs(dias) > 30) return;
           if (dias > 0) {
             ltWeeks[weekKey].tardanzaSum += dias;
             ltWeeks[weekKey].tardanzaCount++;
@@ -1037,12 +1043,9 @@ export async function fetchDashboardData(dateFrom, dateTo, { force = false } = {
             };
           });
 
-        // === Alertas de Riesgo ===
+        // === Alertas de Riesgo (en días hábiles de Chile, sin feriados) ===
         const estadosActivos = ESTADOS_ACTIVOS;
-        const hoy = new Date();
-        hoy.setHours(0, 0, 0, 0);
-        const hoyMs = hoy.getTime();
-        const msPerDay = 1000 * 60 * 60 * 24;
+        const hoyIsoChile = hoyChile();
 
         let alertaVencidos = 0;
         let alertaHoy = 0;
@@ -1056,11 +1059,8 @@ export async function fetchDashboardData(dateFrom, dateTo, { force = false } = {
           if (!estadosActivos.includes(r.estado || '')) return;
           const promesa = fechaPromesaEfectiva(r);
           if (!promesa) return;
-          const comp = new Date(promesa.fecha + 'T12:00:00');
-          comp.setHours(0, 0, 0, 0);
-          const diasRestantes = Math.round((comp.getTime() - hoyMs) / msPerDay);
-
-          if (diasRestantes > 1) return;
+          const diasRestantes = contarDiasHabilesChile(hoyIsoChile, promesa.fecha);
+          if (diasRestantes === null || diasRestantes > 1) return;
 
           if (diasRestantes < 0) alertaVencidos++;
           else if (diasRestantes === 0) alertaHoy++;
@@ -1210,10 +1210,8 @@ export async function fetchDashboardData(dateFrom, dateTo, { force = false } = {
             if (r.fecha_despacho && r.fecha_compromiso) {
               const promesa = fechaPromesaEfectiva(r);
               if (promesa) {
-                const diff =
-                  (new Date(r.fecha_despacho).getTime() - new Date(promesa.fecha).getTime()) /
-                  (1000 * 60 * 60 * 24);
-                if (Math.abs(diff) <= 30) {
+                const diff = contarDiasHabilesChile(promesa.fecha, r.fecha_despacho);
+                if (diff !== null && Math.abs(diff) <= 30) {
                   if (diff <= 0) transpPerf[t].aTiempo++;
                   else {
                     transpPerf[t].tardanzaSum += diff;

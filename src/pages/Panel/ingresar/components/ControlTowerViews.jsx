@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, ChevronRight, Clock, PauseCircle, Truck } fr
 import CanalBadge from './CanalBadge';
 import OrangeAsociada from './OrangeAsociada';
 import { colorFor, SHIPPING_SUBESTADOS } from '../ingresarService';
+import { calcFechaCompromisoChile, contarDiasHabilesChile } from '../../../../lib/feriadosChile';
 
 const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
 
@@ -19,34 +20,11 @@ export function hoyChileIso() {
   }
 }
 
-function addBusinessDays(start, days) {
-  const r = new Date(start);
-  let added = 0;
-  const dow = r.getDay();
-  if (dow === 0) r.setDate(r.getDate() + 1);
-  else if (dow === 6) r.setDate(r.getDate() + 2);
-  while (added < days) {
-    r.setDate(r.getDate() + 1);
-    const d = r.getDay();
-    if (d !== 0 && d !== 6) added++;
-  }
-  return r;
-}
-
-function calcCompromisoFallback(aprob, aprobReal) {
-  const base = soloFecha(aprobReal) || soloFecha(aprob);
-  if (!base) return '';
-  const d = new Date(`${base}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return '';
-  const r = addBusinessDays(d, 2);
-  return `${r.getFullYear()}-${String(r.getMonth() + 1).padStart(2, '0')}-${String(r.getDate()).padStart(2, '0')}`;
-}
-
 export function computeSlaMeta(item, todayIso) {
   const estado = String(item?.estado || '');
   const comp =
     soloFecha(item?.fechaCompromiso) ||
-    calcCompromisoFallback(item?.fechaAprobacion, item?.fechaAprobacionReal);
+    calcFechaCompromisoChile(item?.fechaAprobacion, item?.fechaAprobacionReal);
 
   if (item?.shippingSubestado) {
     const subLabel =
@@ -85,14 +63,23 @@ export function computeSlaMeta(item, todayIso) {
     };
   }
 
-  const todayMs = new Date(`${todayIso}T12:00:00`).getTime();
-  const compMs = new Date(`${comp}T12:00:00`).getTime();
-  const diff = Math.round((compMs - todayMs) / 86400000);
+  // Días hábiles chilenos restantes (sin fines de semana ni feriados oficiales)
+  const diff = contarDiasHabilesChile(todayIso, comp);
+  if (diff === null) {
+    return {
+      status: 'sin_fecha',
+      label: 'Sin comp.',
+      date: comp,
+      borderColor: '#cbd5e1',
+      pillBg: 'bg-slate-50 border-slate-200 text-slate-500',
+      daysDiff: null
+    };
+  }
 
   if (diff < 0) {
     return {
       status: 'vencida',
-      label: `Vencida ${Math.abs(diff)}d`,
+      label: `Vencida ${Math.abs(diff)}d háb.`,
       date: comp,
       borderColor: '#ef4444',
       pillBg: 'bg-red-50 border-red-200 text-red-700',
@@ -112,7 +99,7 @@ export function computeSlaMeta(item, todayIso) {
   if (diff === 1) {
     return {
       status: 'manana',
-      label: 'Mañana',
+      label: 'Próx. hábil',
       date: comp,
       borderColor: '#fb923c',
       pillBg: 'bg-orange-50 border-orange-200 text-orange-700',
@@ -121,7 +108,7 @@ export function computeSlaMeta(item, todayIso) {
   }
   return {
     status: 'ok',
-    label: `En plazo · +${diff}d`,
+    label: `En plazo · +${diff}d háb.`,
     date: comp,
     borderColor: '#10b981',
     pillBg: 'bg-emerald-50 border-emerald-200 text-emerald-700',

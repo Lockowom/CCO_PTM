@@ -35,34 +35,32 @@ const TV_META = {
   [E.EN_RUTA]: { color: '#06b6d4', icon: '🛣' }, [E.ENTREGADO]: { color: '#22c55e', icon: '✓' },
 };
 
-// ── Helpers de fecha (sin corrimiento de zona) ──────────────────────────────
+import {
+  calcFechaCompromisoChile,
+  contarDiasHabilesChile,
+  normalizeIsoDate
+} from '../../lib/feriadosChile';
+
+// ── Helpers de fecha (días hábiles Chile · sin fines de semana ni feriados) ─
 const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
 const aprobEfectiva = (r) => r.fecha_aprobacion_real || r.fecha_aprobacion || null;
 function diffDias(a, b) {
-  if (!a || !b) return null;
-  const t1 = new Date(a).getTime(), t2 = new Date(b).getTime();
-  if (isNaN(t1) || isNaN(t2)) return null;
-  const d = (t2 - t1) / 86400000;
-  return (d < 0 || d > 365) ? null : d;
-}
-function addBusinessDays(start, days) {
-  const r = new Date(start); let added = 0; const dow = r.getDay();
-  if (dow === 0) r.setDate(r.getDate() + 1); else if (dow === 6) r.setDate(r.getDate() + 2);
-  while (added < days) { r.setDate(r.getDate() + 1); const d = r.getDay(); if (d !== 0 && d !== 6) added++; }
-  return r;
+  const d = contarDiasHabilesChile(a, b);
+  return d === null || d < 0 || d > 260 ? null : d;
 }
 function calcFechaCompromiso(aprob, aprobReal) {
-  const base = aprobReal || aprob; if (!base) return '';
-  const d = new Date(base + 'T12:00:00'); if (isNaN(d.getTime())) return '';
-  const r = addBusinessDays(d, 2);
-  return `${r.getFullYear()}-${String(r.getMonth() + 1).padStart(2, '0')}-${String(r.getDate()).padStart(2, '0')}`;
+  return calcFechaCompromisoChile(aprob, aprobReal, 2);
 }
 function promesaEfectiva(r) {
-  const comp = r.fecha_compromiso || calcFechaCompromiso(r.fecha_aprobacion, r.fecha_aprobacion_real);
+  const comp = normalizeIsoDate(
+    r.fecha_compromiso || calcFechaCompromiso(r.fecha_aprobacion, r.fecha_aprobacion_real)
+  );
   if (!comp) return null;
-  const aprob = aprobEfectiva(r); if (!aprob) return { fecha: comp, diasAtraso: 0 };
-  const cMs = new Date(comp).getTime(), aMs = new Date(aprob).getTime();
-  if (aMs > cMs) return { fecha: String(aprob).slice(0, 10), diasAtraso: Math.round((aMs - cMs) / 86400000) };
+  const aprob = normalizeIsoDate(aprobEfectiva(r));
+  if (!aprob) return { fecha: comp, diasAtraso: 0 };
+  if (aprob > comp) {
+    return { fecha: aprob, diasAtraso: Math.max(0, contarDiasHabilesChile(comp, aprob) || 0) };
+  }
   return { fecha: comp, diasAtraso: 0 };
 }
 function inicioSemana(fechaStr) {

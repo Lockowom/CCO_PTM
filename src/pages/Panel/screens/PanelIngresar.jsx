@@ -84,33 +84,14 @@ import { versionDeRow } from '../ingresar/optimisticVersion';
 import { filtrarTipoNv, resumirTiposNv } from '../tv/tvTipos';
 import '../ingresar/components/PillNavCanal.css';
 
+import { calcFechaCompromisoChile } from '../../../lib/feriadosChile';
+
 const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
 const ESTADOS_DUPLICADO = ['Entregado', 'En Proceso', 'Shipping', 'En Ruta'];
 const INITIAL_VISIBLE_ROWS = 60;
 const VISIBLE_ROWS_STEP = 80;
 
-// Días hábiles (+2) para F. Compromiso — igual que el original.
-function addBusinessDays(start, days) {
-  const r = new Date(start);
-  let added = 0;
-  const dow = r.getDay();
-  if (dow === 0) r.setDate(r.getDate() + 1);
-  else if (dow === 6) r.setDate(r.getDate() + 2);
-  while (added < days) {
-    r.setDate(r.getDate() + 1);
-    const d = r.getDay();
-    if (d !== 0 && d !== 6) added++;
-  }
-  return r;
-}
-function calcFechaCompromiso(aprob, aprobReal) {
-  const base = aprobReal || aprob;
-  if (!base) return '';
-  const d = new Date(base + 'T12:00:00');
-  if (isNaN(d.getTime())) return '';
-  const r = addBusinessDays(d, 2);
-  return `${r.getFullYear()}-${String(r.getMonth() + 1).padStart(2, '0')}-${String(r.getDate()).padStart(2, '0')}`;
-}
+const calcFechaCompromiso = (aprob, aprobReal) => calcFechaCompromisoChile(aprob, aprobReal, 2);
 
 // ── Modal de detalle amplio en 2 columnas (Formato 2 · Jira/Odoo/Shopify) ──
 function DetalleDrawer({

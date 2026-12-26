@@ -5,8 +5,7 @@ export default function TiemposCicloSection({ tiemposCiclo }) {
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <h3 className="font-bold text-gray-800">Tiempos de ciclo</h3>
         <span className="text-[11px] text-gray-400">
-          Días promedio · calculado desde fechas por estado. La cobertura del desglose
-          fino crece a medida que las NVs pasan por el flujo nuevo.
+          Días hábiles promedio (excluye fines de semana y feriados oficiales de Chile).
         </span>
       </div>
 

@@ -5,19 +5,11 @@
 //  Puro (sin React/Supabase). evaluateFormula("DATEDIFF(a,b)", row) → número.
 // ============================================================
 
-// ---------- businessDays ----------
+import { sumarDiasHabilesChile } from '../../lib/feriadosChile';
+
+// ---------- businessDays (Chile · excluye feriados oficiales) ----------
 function addBusinessDays(startDate, days) {
-  const result = new Date(startDate);
-  let added = 0;
-  const dow = result.getDay();
-  if (dow === 0) result.setDate(result.getDate() + 1);
-  else if (dow === 6) result.setDate(result.getDate() + 2);
-  while (added < days) {
-    result.setDate(result.getDate() + 1);
-    const d = result.getDay();
-    if (d !== 0 && d !== 6) added++;
-  }
-  return result;
+  return sumarDiasHabilesChile(startDate, days);
 }
 
 // ---------- Tokenizer ----------
