@@ -1,21 +1,22 @@
-import { memo, useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { memo, useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import gsap from 'gsap';
 import {
   Save,
   Search,
   Loader2,
   Truck,
   Sparkles,
-  Layers,
   AlertTriangle,
   UploadCloud,
   FileSpreadsheet,
   MapPinned,
   LockKeyhole,
   RefreshCcw,
-  Undo2
+  Undo2,
+  X
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PanelModal from '../PanelModal';
@@ -59,7 +60,6 @@ import EntregaIncompletaModal from '../ingresar/components/EntregaIncompletaModa
 import PillNavEstado from '../ingresar/components/PillNavEstado';
 import FiltroTiposNV from '../ingresar/components/FiltroTiposNV';
 import Toast from '../ingresar/components/Toast';
-import Consolidados from '../ingresar/components/Consolidados';
 import InformeDiarioNV from '../ingresar/components/InformeDiarioNV';
 import { puedeVerInformeDiario } from '../ingresar/dailyReport';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
@@ -1463,66 +1463,99 @@ function TabBuscar({ puedeEscribir, puedeEliminar, puedeAprobarReapertura }) {
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por NV, cliente, guía o factura (cualquier estado)…"
-          className="w-full pl-10 pr-3 py-3 rounded-xl border border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 text-sm outline-none bg-white"
-        />
-        {buscando && (
-          <Loader2
-            size={16}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-orange-500 animate-spin"
-          />
-        )}
-      </div>
-      {!enBusqueda &&
-        (() => {
-          const items = ESTADOS_ACTIVOS.filter((e) => (conteo[e] || 0) > 0).map((e) => ({
-            value: e,
-            label: e,
-            color: colorFor(e),
-            count: conteo[e] || 0
-          }));
-          if (items.length === 0) return null;
-          return (
-            <PillNavEstado
-              items={items}
-              active={filtro}
-              inline
-              onSelect={(e) => setFiltro(filtro === e ? 'Todos' : e)}
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-[0_12px_32px_-24px_rgba(15,23,42,0.22)] space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 w-full lg:max-w-lg">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
-          );
-        })()}
-      <FiltroTiposNV conteoTipos={conteoTipos} total={baseFiltrada.length} valor={filtroTipo} onChange={setFiltroTipo} enBusqueda={enBusqueda} />
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[12px] text-gray-400">
-          {enBusqueda
-            ? `${visibleRows.length} de ${filtrada.length} resultado${filtrada.length !== 1 ? 's' : ''} · búsqueda en todos los estados`
-            : `${visibleRows.length} de ${filtrada.length} activas visibles · total activas ${lista.length}`}
-        </span>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onExportar}
-            disabled={exportando}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition-colors"
-            title="Descargar TODAS las N.V. (todas las columnas) a Excel"
-          >
-            {exportando ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <FileSpreadsheet size={14} />
-            )}
-            {exportando ? 'Exportando…' : 'Exportar Excel'}
-          </button>
-          <button
-            onClick={() => cargar(true)}
-            className="inline-flex items-center gap-1 text-[12px] text-gray-500 hover:text-orange-600 font-medium"
-          >
-            ↻ Recargar
-          </button>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar NV, cliente, guía o factura…"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 text-[13.5px] text-slate-800 placeholder:text-slate-400 outline-none transition-all"
+            />
+            {buscando ? (
+              <Loader2
+                size={15}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-orange-500 animate-spin"
+              />
+            ) : q ? (
+              <button
+                type="button"
+                onClick={() => setQ('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600">
+              <span
+                className="w-1.5 h-1.5 rounded-full"
+                style={{ background: enBusqueda ? '#ea580c' : '#2563eb' }}
+              />
+              {enBusqueda
+                ? `${visibleRows.length} de ${filtrada.length} resultado${filtrada.length !== 1 ? 's' : ''}`
+                : `${visibleRows.length} de ${filtrada.length} activas`}
+            </span>
+
+            <button
+              type="button"
+              onClick={onExportar}
+              disabled={exportando}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-[0.98] disabled:opacity-60 transition-all"
+              title="Descargar TODAS las N.V. (todas las columnas) a Excel"
+            >
+              {exportando ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <FileSpreadsheet size={14} />
+              )}
+              {exportando ? 'Exportando…' : 'Excel'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cargar(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold border border-slate-200 bg-white text-slate-600 hover:text-orange-600 hover:border-orange-200 hover:bg-orange-50/40 active:scale-[0.98] transition-all"
+            >
+              <RefreshCcw size={13} className={loading ? 'animate-spin' : ''} />
+              Recargar
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-slate-100 flex flex-col gap-2.5">
+          {!enBusqueda &&
+            (() => {
+              const items = ESTADOS_ACTIVOS.filter((e) => (conteo[e] || 0) > 0).map((e) => ({
+                value: e,
+                label: e,
+                color: colorFor(e),
+                count: conteo[e] || 0
+              }));
+              if (items.length === 0) return null;
+              return (
+                <PillNavEstado
+                  items={items}
+                  active={filtro}
+                  inline
+                  onSelect={(e) => setFiltro(filtro === e ? 'Todos' : e)}
+                />
+              );
+            })()}
+          <FiltroTiposNV
+            conteoTipos={conteoTipos}
+            total={baseFiltrada.length}
+            valor={filtroTipo}
+            onChange={setFiltroTipo}
+            enBusqueda={enBusqueda}
+          />
         </div>
       </div>
 
@@ -2333,12 +2366,6 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
   );
 }
 
-// ── Pestaña Consolidados (componente portado) ───────────────────────────────
-function TabConsolidados() {
-  const { user } = useAuth();
-  return <Consolidados operador={user?.nombre || ''} />;
-}
-
 // ── Módulo ───────────────────────────────────────────────────────────────────
 // Solo administradores y personal explícitamente habilitado pueden ELIMINAR
 // N.V. (borrado destructivo). El resto de escrituras usa manage_panel. Debe
@@ -2361,143 +2388,215 @@ export default function PanelIngresar() {
   const puedeEliminar = hasFunctionAccess('panel.nv.entry.delete', puedeEliminarNV(user));
   const puedeVerInforme = puedeVerInformeDiario(user);
   const [tab, setTab] = useState('buscar');
-  const TABS = [
-    {
-      v: 'buscar',
-      label: 'Buscar',
-      hint: 'Seguimiento y consulta',
-      icon: Search,
-      accent: '#2563eb'
+
+  const navContainerRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const tabBtnRefs = useRef({});
+  const contentRef = useRef(null);
+  const hasMountedIndicator = useRef(false);
+
+  const TABS = useMemo(
+    () => [
+      {
+        v: 'buscar',
+        label: 'Buscar',
+        hint: 'Seguimiento y consulta',
+        icon: Search,
+        accent: '#2563eb'
+      },
+      {
+        v: 'ingresar',
+        label: 'Ingresar',
+        hint: 'Registro operativo',
+        icon: Sparkles,
+        accent: ACCENT
+      },
+      ...(puedeVerInforme
+        ? [
+            {
+              v: 'informe',
+              label: 'Informe diario',
+              hint: 'Estados y vencimientos',
+              icon: FileSpreadsheet,
+              accent: '#0f766e'
+            }
+          ]
+        : [])
+    ],
+    [puedeVerInforme]
+  );
+
+  const activeTabMeta = TABS.find((t) => t.v === tab) || TABS[0];
+
+  // Animación GSAP del indicador deslizante de pestaña activa
+  const moveIndicator = useCallback(
+    (animate = true) => {
+      const container = navContainerRef.current;
+      const indicator = indicatorRef.current;
+      const btn = tabBtnRefs.current[tab];
+      if (!container || !indicator || !btn) return;
+      const x = btn.offsetLeft;
+      const y = btn.offsetTop;
+      const width = btn.offsetWidth;
+      const height = btn.offsetHeight;
+      if (!animate) {
+        gsap.set(indicator, { x, y, width, height, opacity: 1 });
+      } else {
+        gsap.to(indicator, {
+          x,
+          y,
+          width,
+          height,
+          opacity: 1,
+          duration: 0.38,
+          ease: 'power3.out',
+          overwrite: 'auto'
+        });
+      }
     },
-    {
-      v: 'ingresar',
-      label: 'Ingresar',
-      hint: 'Registro operativo',
-      icon: Sparkles,
-      accent: ACCENT
-    },
-    ...(puedeVerInforme ? [{
-      v: 'informe',
-      label: 'Informe diario',
-      hint: 'Estados y vencimientos',
-      icon: FileSpreadsheet,
-      accent: '#0f766e'
-    }] : []),
-    ...(puedeEscribir
-      ? [
-          {
-            v: 'consolidados',
-            label: 'Consolidados',
-            hint: 'Agrupación comercial',
-            icon: Layers,
-            accent: '#0f766e'
-          }
-        ]
-      : [])
-  ];
+    [tab]
+  );
+
+  useLayoutEffect(() => {
+    moveIndicator(hasMountedIndicator.current);
+    hasMountedIndicator.current = true;
+    const onResize = () => moveIndicator(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [moveIndicator, TABS.length]);
+
+  // Animación GSAP de entrada suave del contenido al cambiar de pestaña
+  useEffect(() => {
+    if (!contentRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        contentRef.current,
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out', clearProps: 'transform' }
+      );
+    }, contentRef);
+    return () => ctx.revert();
+  }, [tab]);
+
+  const handleSelectTab = (nextTab) => {
+    const iconEl = tabBtnRefs.current[nextTab]?.querySelector('[data-tab-icon]');
+    if (iconEl) {
+      gsap.fromTo(
+        iconEl,
+        { scale: 0.84, rotate: -6 },
+        { scale: 1, rotate: 0, duration: 0.42, ease: 'back.out(2.2)' }
+      );
+    }
+    setTab(nextTab);
+  };
+
+  const handleHoverTab = (tabKey, entering) => {
+    const iconEl = tabBtnRefs.current[tabKey]?.querySelector('[data-tab-icon]');
+    if (!iconEl) return;
+    gsap.to(iconEl, {
+      scale: entering ? 1.09 : 1,
+      y: entering ? -1 : 0,
+      duration: 0.22,
+      ease: 'power2.out',
+      overwrite: 'auto'
+    });
+  };
 
   return (
-    <div className="anim-fade-up space-y-4">
-      <div className="w-full max-w-3xl rounded-[1.6rem] border border-slate-200/90 bg-white/95 p-3 shadow-[0_18px_45px_-34px_rgba(15,23,42,0.22)]">
-        <div className="mb-3 px-1 pt-1">
-          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-            Vista operativa
+    <div className="space-y-4">
+      <div className="inline-flex w-full sm:w-auto max-w-full rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_14px_34px_-24px_rgba(15,23,42,0.28)]">
+        <div
+          ref={navContainerRef}
+          className="relative grid w-full sm:w-auto gap-1.5 rounded-xl bg-slate-100/80 p-1"
+          style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+          role="tablist"
+          aria-label="Flujos de Ingresar N.V."
+        >
+          {/* Indicador deslizante animado por GSAP */}
+          <div
+            ref={indicatorRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 rounded-xl bg-white shadow-[0_8px_22px_-12px_rgba(15,23,42,0.35)] border opacity-0"
+            style={{ borderColor: `${activeTabMeta.accent}30` }}
+          >
+            <div
+              className="absolute inset-x-4 top-0 h-[2.5px] rounded-full transition-colors duration-300"
+              style={{ background: activeTabMeta.accent }}
+            />
           </div>
-          <div className="mt-1 text-sm font-semibold text-slate-600">
-            Selecciona el flujo que quieres trabajar dentro del panel.
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 rounded-[1.35rem] bg-slate-50/75 p-1.5">
+
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.v;
             return (
               <button
                 key={t.v}
+                ref={(el) => {
+                  tabBtnRefs.current[t.v] = el;
+                }}
                 type="button"
-                onClick={() => setTab(t.v)}
-                className={`group relative overflow-hidden rounded-[1.15rem] border px-4 py-3.5 text-left transition-all duration-200 ${
-                  active
-                    ? 'bg-white text-slate-700 shadow-[0_14px_30px_-24px_rgba(15,23,42,0.45)]'
-                    : 'border-transparent bg-transparent text-slate-600 hover:border-slate-200/80 hover:bg-white/80'
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTab(t.v)}
+                onMouseEnter={() => handleHoverTab(t.v, true)}
+                onMouseLeave={() => handleHoverTab(t.v, false)}
+                className={`relative z-10 flex items-center gap-2.5 sm:gap-3 rounded-xl px-3.5 sm:px-5 py-2.5 text-left transition-colors duration-200 cursor-pointer select-none ${
+                  active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
                 }`}
-                style={active ? { borderColor: `${t.accent}26` } : undefined}
-                aria-pressed={active}
               >
-                {active && (
-                  <div
-                    className="absolute inset-x-4 top-0 h-[2px] rounded-full"
-                    style={{ background: t.accent }}
-                  />
-                )}
-                <div
-                  className={`absolute inset-0 pointer-events-none transition-opacity ${
-                    active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                  style={{
-                    background: `radial-gradient(circle at top right, ${t.accent}14, transparent 42%)`
-                  }}
-                />
-                <div className="relative flex items-center gap-3">
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border transition-colors ${
-                      active ? 'bg-white' : 'border-slate-200 bg-white/90 text-slate-500'
+                <span
+                  data-tab-icon
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-200"
+                  style={
+                    active
+                      ? {
+                          borderColor: `${t.accent}30`,
+                          color: t.accent,
+                          background: `${t.accent}12`
+                        }
+                      : {
+                          borderColor: 'rgba(203, 213, 225, 0.7)',
+                          color: '#64748b',
+                          background: 'rgba(255, 255, 255, 0.85)'
+                        }
+                  }
+                >
+                  <Icon size={17} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block whitespace-nowrap text-[13.5px] font-extrabold tracking-tight leading-tight">
+                    {t.label}
+                  </span>
+                  <span
+                    className={`hidden sm:block whitespace-nowrap text-[11px] leading-tight mt-0.5 ${
+                      active ? 'text-slate-500' : 'text-slate-400'
                     }`}
-                    style={
-                      active
-                        ? {
-                            borderColor: `${t.accent}26`,
-                            color: t.accent,
-                            background: `${t.accent}10`
-                          }
-                        : undefined
-                    }
                   >
-                    <Icon size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3">
-                      <div
-                        className={`text-sm font-black tracking-tight ${active ? 'text-slate-900' : 'text-slate-800'}`}
-                      >
-                        {t.label}
-                      </div>
-                      {active && (
-                        <span
-                          className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em]"
-                          style={{ background: `${t.accent}12`, color: t.accent }}
-                        >
-                          Activo
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className={`mt-1 text-[12px] leading-5 ${active ? 'text-slate-500' : 'text-slate-400'}`}
-                    >
-                      {t.hint}
-                    </div>
-                  </div>
-                </div>
+                    {t.hint}
+                  </span>
+                </span>
               </button>
             );
           })}
         </div>
       </div>
-      {tab === 'buscar' && (
-        <TabBuscar
-          puedeEscribir={puedeEscribir}
-          puedeEliminar={puedeEliminar}
-          puedeAprobarReapertura={puedeAprobarReapertura}
-        />
-      )}
-      {tab === 'ingresar' && (
-        <TabIngresar
-          puedeEscribir={puedeEscribir}
-          puedeAprobarReapertura={puedeAprobarReapertura}
-        />
-      )}
-      {tab === 'informe' && puedeVerInforme && <InformeDiarioNV />}
-      {tab === 'consolidados' && puedeEscribir && <TabConsolidados />}
+
+      <div ref={contentRef}>
+        {tab === 'buscar' && (
+          <TabBuscar
+            puedeEscribir={puedeEscribir}
+            puedeEliminar={puedeEliminar}
+            puedeAprobarReapertura={puedeAprobarReapertura}
+          />
+        )}
+        {tab === 'ingresar' && (
+          <TabIngresar
+            puedeEscribir={puedeEscribir}
+            puedeAprobarReapertura={puedeAprobarReapertura}
+          />
+        )}
+        {tab === 'informe' && puedeVerInforme && <InformeDiarioNV />}
+      </div>
     </div>
   );
 }
