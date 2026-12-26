@@ -2028,6 +2028,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
   const [reopenRequests, setReopenRequests] = useState([]);
   const [editAccess, setEditAccess] = useState(null);
   const [stateAccess, setStateAccess] = useState(null);
+  const [sessionEntries, setSessionEntries] = useState([]);
   useEffect(() => {
     opciones()
       .then(setOpts)
@@ -2447,9 +2448,32 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
       }
       setExistingModal(null);
       setReopenRequests([]);
+      const savedNv = normNVLocal(payload.nv);
+      const clienteResumen =
+        st.lookupResult?.found
+          ? st.lookupResult.data?.cliente
+          : st.lookupResult?.autoFill?.cliente || st.variosCliente || '';
+      const horaAhora = new Date().toLocaleTimeString('es-CL', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      setSessionEntries((prev) => [
+        {
+          sessionKey: `${st.canal}:${savedNv}:${Date.now()}`,
+          canal: st.canal,
+          nv: savedNv,
+          cliente: clienteResumen,
+          tipoNv: st.tipoNv || '',
+          fechaCompromiso: st.fechaCompromiso || '',
+          estado: payload.estado || st.estado || 'En Proceso',
+          urgente: Boolean(st.urgente),
+          hora: horaAhora
+        },
+        ...prev.filter((e) => !(e.canal === st.canal && e.nv === savedNv)).slice(0, 29)
+      ]);
       setToastMsg({
         type: 'success',
-        message: `NV ${normNVLocal(payload.nv)} ${payload.mode === 'update' ? 'actualizada' : 'creada'}`
+        message: `NV ${savedNv} ${payload.mode === 'update' ? 'actualizada' : 'creada'}`
       });
       useFormNVStore.getState().reset();
       return;
@@ -2479,15 +2503,52 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
     setToastMsg({ type: 'error', message });
   };
 
+  const submitDisabled =
+    s.submitting ||
+    s.valorFacturaInvalido ||
+    currentLocked ||
+    (s.mode === 'update' &&
+      editAccess?.permitida === false &&
+      !currentCanSubmitRestrictedUpdate);
+
+  const submitLabel = currentLocked
+    ? 'N.V. bloqueada'
+    : s.mode === 'update' &&
+        editAccess?.permitida === false &&
+        !currentCanSubmitRestrictedUpdate
+      ? 'Sin acceso IAM'
+      : s.mode === 'update'
+        ? 'Actualizar N.V.'
+        : 'Ingresar N.V.';
+
+  const handleSelectSessionEntry = (entry) => {
+    useFormNVStore.getState().patch({
+      canal: entry.canal,
+      nv: entry.nv,
+      lookupResult: null,
+      mode: 'idle',
+      submitResult: null
+    });
+    setTimeout(() => handleLookup(), 0);
+  };
+
   return (
-    <div className="pb-24">
-      {faltantesEntrega && <EntregaIncompletaModal faltantes={faltantesEntrega} onClose={() => setFaltantesEntrega(null)} />}
+    <div className="pb-10">
+      {faltantesEntrega && (
+        <EntregaIncompletaModal
+          faltantes={faltantesEntrega}
+          onClose={() => setFaltantesEntrega(null)}
+        />
+      )}
       <FormNV
         options={opts}
         transportistasOpts={opts?.transportistas || []}
         vendedoresMaestro={vendedores}
         onLookup={handleLookup}
         onLookupOrange={hydrateOrangeAssociation}
+        onSubmit={handleSubmit}
+        submitDisabled={submitDisabled}
+        submitLabel={submitLabel}
         canRequestReopen={puedeEscribir}
         onOpenReopen={() =>
           openExistingModal({
@@ -2500,6 +2561,8 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
           })
         }
         latestReopenRequest={currentPendingRequest}
+        sessionEntries={sessionEntries}
+        onSelectSessionEntry={handleSelectSessionEntry}
       />
       {aviso && (
         <ClienteNoEncontradoModal
@@ -2519,75 +2582,6 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
           requesting={requestingReopen}
           onClose={() => setExistingModal(null)}
         />
-      )}
-      {s.mode !== 'idle' && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3">
-          <div className="max-w-2xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-slate-400">
-              Canal <b className="text-slate-600 uppercase">{s.canal}</b> · N°{' '}
-              <b className="text-slate-600">{s.nv || '—'}</b>
-            </span>
-            <div className="flex items-center gap-2">
-              {s.mode === 'update' &&
-                editAccess?.permitida === false &&
-                !currentCanSubmitRestrictedUpdate && (
-                  <div className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold">
-                    {editAccess.message || 'Sin acceso IAM para editar esta N.V.'}
-                  </div>
-                )}
-              {s.mode === 'update' &&
-                editAccess?.permitida === false &&
-                currentCanSubmitRestrictedUpdate && (
-                  <div className="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 text-xs font-semibold">
-                    {stateAccess?.message ||
-                      'Tienes permiso para cambiar estado, pero no para editar otros campos de esta N.V.'}
-                  </div>
-                )}
-              {currentLocked && puedeEscribir && (
-                <button
-                  onClick={() =>
-                    openExistingModal({
-                      id: currentLookup?.row,
-                      canal: s.canal,
-                      nv: s.nv,
-                      estado: currentLookup?.data?.estado,
-                      reabierta: currentLookup?.data?.reabierta === true,
-                      motivo_reapertura: currentLookup?.data?.motivo_reapertura || '',
-                      pendingRequest: currentPendingRequest
-                    })
-                  }
-                  className="px-4 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 font-black text-sm flex items-center gap-2"
-                >
-                  <RefreshCcw size={16} />
-                  Solicitar reapertura
-                </button>
-              )}
-              <button
-                onClick={handleSubmit}
-                disabled={
-                  s.submitting ||
-                  s.valorFacturaInvalido ||
-                  currentLocked ||
-                  (s.mode === 'update' &&
-                    editAccess?.permitida === false &&
-                    !currentCanSubmitRestrictedUpdate)
-                }
-                className="px-6 py-2.5 rounded-xl bg-orange-500 text-white font-black text-sm hover:bg-orange-600 disabled:opacity-50 flex items-center gap-2"
-              >
-                {s.submitting ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                {currentLocked
-                  ? 'N.V. bloqueada'
-                  : s.mode === 'update' &&
-                      editAccess?.permitida === false &&
-                      !currentCanSubmitRestrictedUpdate
-                    ? 'Sin acceso IAM'
-                    : s.mode === 'update'
-                      ? 'Actualizar N.V.'
-                      : 'Crear N.V.'}
-              </button>
-            </div>
-          </div>
-        </div>
       )}
       <Toast toast={toastMsg} />
     </div>
