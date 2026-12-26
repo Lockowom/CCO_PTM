@@ -1,8 +1,42 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, X, Package, FileText, Scan } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Search, X, Package, FileText, Scan, Wrench, Inbox, LayoutDashboard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase';
 import { withTimeout } from '../../lib/supabaseQuery';
+
+const QUICK_ACTIONS = [
+  {
+    title: 'Lotes / Series',
+    subtitle: 'Consultas · Stock por partida y serie',
+    path: '/queries/batches',
+    icon: <Package size={16} className="text-emerald-600" />
+  },
+  {
+    title: 'Panel PTM',
+    subtitle: 'Dashboard y seguimiento de N.V.',
+    path: '/panel',
+    icon: <LayoutDashboard size={16} className="text-indigo-600" />
+  },
+  {
+    title: 'Servicio Técnico (Postventa)',
+    subtitle: 'Tickets, calendario y seguimiento',
+    path: '/postventa/tickets',
+    icon: <Wrench size={16} className="text-orange-600" />
+  },
+  {
+    title: 'Recepción Importaciones',
+    subtitle: 'Inbound · Registro de carga',
+    path: '/inbound/reception',
+    icon: <Inbox size={16} className="text-sky-600" />
+  },
+  {
+    title: 'PDA Operativa (Bodega)',
+    subtitle: 'Picking y ubicaciones',
+    path: '/mobile/pda',
+    icon: <Scan size={16} className="text-amber-600" />
+  }
+];
 
 const CommandPalette = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -15,7 +49,7 @@ const CommandPalette = () => {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
         e.preventDefault();
         setIsOpen((prev) => !prev);
       }
@@ -30,18 +64,22 @@ const CommandPalette = () => {
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
+      setTimeout(() => inputRef.current?.focus(), 60);
       setQuery('');
       setResults([]);
+      setSelectedIndex(0);
     }
   }, [isOpen]);
 
   useEffect(() => {
-    if (!query) {
+    const q = query.trim();
+    if (!q) {
       setResults([]);
+      setSelectedIndex(0);
       return;
     }
 
+    let cancelled = false;
     const searchData = async () => {
       setIsLoading(true);
 
@@ -52,8 +90,8 @@ const CommandPalette = () => {
           supabase
             .from('wms_ubicaciones')
             .select('codigo, descripcion, ubicacion')
-            .ilike('codigo', `%${query}%`)
-            .limit(3),
+            .ilike('codigo', `%${q}%`)
+            .limit(4),
           { ms: 10000, label: 'búsqueda rápida' }
         );
 
@@ -62,20 +100,21 @@ const CommandPalette = () => {
           supabase
             .from('tms_nv_diarias')
             .select('nv, cliente, estado')
-            .ilike('nv', `%${query}%`)
-            .limit(3),
+            .ilike('nv', `%${q}%`)
+            .limit(4),
           { ms: 10000, label: 'búsqueda rápida' }
         );
 
+        if (cancelled) return;
         const newResults = [];
 
         if (locs) {
           locs.forEach((l) => {
             newResults.push({
               type: 'product',
-              icon: <Package size={16} className="text-emerald-400" />,
+              icon: <Package size={16} className="text-emerald-600" />,
               title: l.codigo,
-              subtitle: l.descripcion,
+              subtitle: l.descripcion || l.ubicacion || 'Producto WMS',
               action: () => navigate(`/queries/batches?q=${encodeURIComponent(l.codigo)}`)
             });
           });
@@ -85,111 +124,132 @@ const CommandPalette = () => {
           nvs.forEach((n) => {
             newResults.push({
               type: 'nv',
-              icon: <FileText size={16} className="text-indigo-400" />,
+              icon: <FileText size={16} className="text-indigo-600" />,
               title: `NV #${n.nv}`,
-              subtitle: `${n.cliente} - ${n.estado}`,
-              action: () => navigate(`/panel/info?nv=${n.nv}`)
+              subtitle: `${n.cliente || 'Cliente'} · ${n.estado || ''}`,
+              action: () => navigate(`/panel/info?nv=${encodeURIComponent(n.nv)}`)
             });
           });
         }
 
-        // Acciones globales
-        const globalActions = [
-          {
-            title: 'Lotes / Series',
-            path: '/queries/batches',
-            icon: <Package size={16} className="text-emerald-400" />
-          },
-          {
-            title: 'PDA Operativa (Bodega)',
-            path: '/mobile/pda',
-            icon: <Scan size={16} className="text-amber-400" />
-          }
-        ].filter((a) => a.title.toLowerCase().includes(query.toLowerCase()));
+        const matchedActions = QUICK_ACTIONS.filter(
+          (a) =>
+            a.title.toLowerCase().includes(q.toLowerCase()) ||
+            a.subtitle.toLowerCase().includes(q.toLowerCase())
+        );
 
-        globalActions.forEach((a) => {
+        matchedActions.forEach((a) => {
           newResults.push({
             type: 'action',
             icon: a.icon,
             title: a.title,
-            subtitle: 'Navegar',
+            subtitle: a.subtitle,
             action: () => navigate(a.path)
           });
         });
 
         setResults(newResults);
         setSelectedIndex(0);
-      } catch (_) {
-        console.error('Command execution error:', _);
+      } catch (err) {
+        if (!cancelled) console.error('Command execution error:', err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
-    const debounce = setTimeout(searchData, 300);
-    return () => clearTimeout(debounce);
+    const debounce = setTimeout(searchData, 260);
+    return () => {
+      cancelled = true;
+      clearTimeout(debounce);
+    };
   }, [query, navigate]);
+
+  const activeItems = query.trim()
+    ? results
+    : QUICK_ACTIONS.map((a) => ({
+        type: 'action',
+        icon: a.icon,
+        title: a.title,
+        subtitle: a.subtitle,
+        action: () => navigate(a.path)
+      }));
 
   const handleKeyDown = (e) => {
     if (!isOpen) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : prev));
+      setSelectedIndex((prev) => (prev < activeItems.length - 1 ? prev + 1 : prev));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev > 0 ? prev - 1 : prev));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (results[selectedIndex]) {
-        results[selectedIndex].action();
+      if (activeItems[selectedIndex]) {
+        activeItems[selectedIndex].action();
         setIsOpen(false);
       }
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-20 px-4 sm:px-0">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[12vh] px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Buscador rápido CCO"
+    >
+      {/* Backdrop oscuro sutil que separa claramente el buscador de la navbar y fondo */}
       <div
-        className="fixed inset-0 bg-slate-50/60 backdrop-blur-sm"
+        className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
         onClick={() => setIsOpen(false)}
       />
 
       <div
-        className="bg-white border border-slate-300 w-full max-w-2xl rounded-2xl shadow-2xl relative overflow-hidden flex flex-col animate-in fade-in slide-in-from-top-4"
+        className="relative z-10 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.45)] overflow-hidden flex flex-col"
         onKeyDown={handleKeyDown}
       >
         {/* Input */}
-        <div className="flex items-center px-4 border-b border-slate-300">
-          <Search size={20} className="text-slate-500" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 bg-white">
+          <Search size={19} className="text-orange-500 shrink-0" />
           <input
             ref={inputRef}
             type="text"
-            className="w-full bg-transparent border-none text-slate-900 px-4 py-4 outline-none placeholder-slate-500 font-medium text-lg"
-            placeholder="Buscar notas de venta, SKU o acciones..."
+            className="w-full min-w-0 bg-transparent border-0 p-0 text-slate-900 placeholder:text-slate-400 font-medium text-base !outline-none !ring-0 !shadow-none focus:outline-none focus-visible:outline-none"
+            placeholder="Buscar notas de venta, SKU o accesos rápidos..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <button
+            type="button"
             onClick={() => setIsOpen(false)}
-            className="p-1 text-slate-500 hover:text-slate-700 transition-colors"
+            aria-label="Cerrar buscador"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Results */}
-        <div className="max-h-96 overflow-y-auto p-2">
+        <div className="max-h-[60vh] overflow-y-auto p-2">
+          {!query.trim() && (
+            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Accesos rápidos
+            </p>
+          )}
           {isLoading ? (
-            <div className="p-4 text-center text-slate-500 text-sm">Buscando...</div>
-          ) : results.length > 0 ? (
-            results.map((result, index) => (
-              <div
-                key={index}
-                className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-colors ${
-                  index === selectedIndex ? 'bg-slate-100' : 'hover:bg-slate-100/50'
+            <div className="p-6 text-center text-slate-500 text-sm font-medium">Buscando…</div>
+          ) : activeItems.length > 0 ? (
+            activeItems.map((result, index) => (
+              <button
+                key={`${result.type}-${result.title}-${index}`}
+                type="button"
+                className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
+                  index === selectedIndex
+                    ? 'bg-orange-50 text-slate-900 ring-1 ring-orange-200'
+                    : 'hover:bg-slate-50 text-slate-800'
                 }`}
                 onClick={() => {
                   result.action();
@@ -197,44 +257,52 @@ const CommandPalette = () => {
                 }}
                 onMouseEnter={() => setSelectedIndex(index)}
               >
-                <div className="p-2 bg-slate-50 rounded-lg shadow-inner">{result.icon}</div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">{result.title}</h4>
-                  <p className="text-xs text-slate-500">{result.subtitle}</p>
+                <div className="p-2 bg-white border border-slate-200 rounded-lg shrink-0">
+                  {result.icon}
                 </div>
-              </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-sm font-bold text-slate-900 truncate">{result.title}</h4>
+                  <p className="text-xs text-slate-500 truncate">{result.subtitle}</p>
+                </div>
+              </button>
             ))
-          ) : query ? (
-            <div className="p-4 text-center text-slate-500 text-sm">
-              No se encontraron resultados para "{query}"
-            </div>
           ) : (
-            <div className="p-4 text-center text-slate-500 text-sm">
-              Empieza a escribir para buscar...
+            <div className="p-6 text-center text-slate-500 text-sm">
+              No se encontraron resultados para &ldquo;{query}&rdquo;
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="bg-slate-50/50 p-3 border-t border-slate-300 flex justify-between items-center text-xs text-slate-500">
-          <div className="flex gap-4">
+        <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
+          <div className="flex flex-wrap gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded">↑</kbd>{' '}
-              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded">↓</kbd>{' '}
+              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-[11px]">
+                ↑
+              </kbd>
+              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-[11px]">
+                ↓
+              </kbd>
               Navegar
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded">Enter</kbd>{' '}
+              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-[11px]">
+                Enter
+              </kbd>
               Seleccionar
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded">Esc</kbd>{' '}
+              <kbd className="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-[11px]">
+                Esc
+              </kbd>
               Cerrar
             </span>
           </div>
+          <span className="text-[11px] font-semibold text-slate-400">Ctrl + K</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
