@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, BellRing, Check, CheckCheck, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  ArrowRight,
+  Bell,
+  BellRing,
+  Calendar,
+  Check,
+  CheckCheck,
+  Receipt,
+  ShieldCheck,
+  Wrench,
+  X
+} from 'lucide-react';
 import { misNotificaciones, marcarLeida, marcarTodasLeidas } from '../services/eventosService';
 import { Logger } from '../lib/logger';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +31,68 @@ const fmt = (ts) => {
         minute: '2-digit'
       });
 };
+
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+function getNotifVisual(n) {
+  const p = n?.payload || {};
+  const tipo = String(p.tipo || p.type || '').toUpperCase();
+  const route = String(p.route || '');
+  const titulo = String(n?.titulo || '').toLowerCase();
+
+  if (tipo.includes('OBS_ALERT') || p.severity === 'critical' || titulo.includes('critical')) {
+    return { Icon: AlertTriangle, cls: 'bg-rose-50 text-rose-600 border-rose-100', tag: 'Alerta' };
+  }
+  if (tipo.includes('TRASPASO') || route.includes('/traspasos')) {
+    return {
+      Icon: ArrowLeftRight,
+      cls: 'bg-amber-50 text-amber-600 border-amber-100',
+      tag: 'Traspaso'
+    };
+  }
+  if (tipo.includes('AGENDAMIENTO')) {
+    return {
+      Icon: Calendar,
+      cls: 'bg-sky-50 text-sky-600 border-sky-100',
+      tag: 'Agendamiento'
+    };
+  }
+  if (tipo.includes('RENDICION') || route.includes('/rendiciones')) {
+    return {
+      Icon: Receipt,
+      cls: 'bg-indigo-50 text-indigo-600 border-indigo-100',
+      tag: 'Rendición'
+    };
+  }
+  if (tipo.includes('CALIDAD') || route.includes('/quality')) {
+    return {
+      Icon: ShieldCheck,
+      cls: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+      tag: 'Calidad'
+    };
+  }
+  if (tipo.includes('POSTVENTA') || route.includes('/postventa') || titulo.includes('ticket')) {
+    return {
+      Icon: Wrench,
+      cls: 'bg-orange-50 text-orange-600 border-orange-100',
+      tag: 'Postventa'
+    };
+  }
+  return { Icon: Bell, cls: 'bg-slate-100 text-slate-600 border-slate-200', tag: 'Aviso' };
+}
+
+function formatNotifMessage(n) {
+  const p = n?.payload || {};
+  const raw = String(n?.mensaje || '').trim();
+  if (UUID_RE.test(raw) && (p.folio || p.numero || p.nota)) {
+    const folio = p.folio || p.numero || p.nota;
+    const parts = [p.cliente, p.equipo_modelo, p.prioridad ? `Prioridad ${p.prioridad}` : ''].filter(
+      Boolean
+    );
+    return parts.length ? `${folio} · ${parts.join(' · ')}` : raw.replace(UUID_RE, folio);
+  }
+  return raw;
+}
 
 const VIEWPORT_GAP = 12;
 const DESKTOP_PANEL_WIDTH = 384;
@@ -230,41 +305,77 @@ function NotificationBellView({
             <p className="mt-1 text-xs text-slate-400">Te avisaremos cuando llegue una tarea.</p>
           </div>
         ) : (
-          <div className="max-h-[calc(min(78dvh,42rem)-10.5rem)] space-y-2 overflow-y-auto bg-slate-50/70 p-2.5 sm:max-h-80">
-            {items.map((notificacion) => (
-              <article
-                key={notificacion.id}
-                onClick={() => abrir(notificacion)}
-                className={`flex min-h-20 items-start gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition hover:border-emerald-200 hover:shadow-md active:scale-[.99] ${notificacion.payload?.route ? 'cursor-pointer' : ''}`}
-              >
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-500">
-                  <Bell size={15} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-black leading-tight text-slate-800">
-                    {notificacion.titulo}
-                  </div>
-                  <div className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-slate-500">
-                    {notificacion.mensaje}
-                  </div>
-                  <div className="mt-1.5 text-[10px] font-bold text-slate-400">
-                    {fmt(notificacion.creado_en)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    leer(notificacion.id);
-                  }}
-                  title="Marcar leída"
-                  aria-label={`Marcar leída: ${notificacion.titulo}`}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-emerald-50 hover:text-emerald-500"
+          <div className="max-h-[calc(min(78dvh,42rem)-10.5rem)] space-y-2.5 overflow-y-auto bg-slate-50/70 p-3 sm:max-h-96">
+            {items.map((notificacion) => {
+              const { Icon, cls, tag } = getNotifVisual(notificacion);
+              const p = notificacion.payload || {};
+              const folio = p.folio || p.numero || null;
+              const mensajeLimpio = formatNotifMessage(notificacion);
+              const navegable = Boolean(p.route);
+              return (
+                <article
+                  key={notificacion.id}
+                  onClick={() => abrir(notificacion)}
+                  className={`flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition hover:border-emerald-300 hover:shadow-md active:scale-[.99] ${navegable ? 'cursor-pointer' : ''}`}
                 >
-                  <Check size={15} />
-                </button>
-              </article>
-            ))}
+                  <span
+                    className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${cls}`}
+                  >
+                    <Icon size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                        {tag}
+                      </span>
+                      {folio && !String(notificacion.titulo || '').includes(String(folio)) && (
+                        <span className="rounded-md bg-orange-50 border border-orange-200 px-1.5 py-0.5 text-[9px] font-mono font-black text-orange-700">
+                          {folio}
+                        </span>
+                      )}
+                      {p.prioridad && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                            String(p.prioridad).toLowerCase() === 'alta' ||
+                            String(p.prioridad).toLowerCase() === 'urgente'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-slate-50 text-slate-500 border border-slate-200'
+                          }`}
+                        >
+                          {p.prioridad}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[13px] font-black leading-snug text-slate-900">
+                      {notificacion.titulo}
+                    </div>
+                    <div className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-slate-600 break-words">
+                      {mensajeLimpio}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
+                      <span>{fmt(notificacion.creado_en)}</span>
+                      {navegable && (
+                        <span className="inline-flex items-center gap-0.5 text-emerald-600 font-black">
+                          Abrir <ArrowRight size={11} />
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      leer(notificacion.id);
+                    }}
+                    title="Marcar leída"
+                    aria-label={`Marcar leída: ${notificacion.titulo}`}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-emerald-50 hover:text-emerald-600"
+                  >
+                    <Check size={15} />
+                  </button>
+                </article>
+              );
+            })}
           </div>
         )}
 
