@@ -1,28 +1,29 @@
 # CCO PTM — Documentación Técnica Completa
 
-> **Versión:** 1.4.59 | **Última actualización:** 2026-06-14
-> **Stack:** React 18 + Vite 5 + Supabase + Capacitor 8 + TailwindCSS
-> **Plataformas:** Web (Render) + Android (Capgo OTA)
+> **Versión:** `1.55.190` (APK Rendiciones `1.0.4`) | **Última actualización:** 2026-12-26
+> **Stack:** React 18 + Vite 5 + Supabase + Capacitor 8 + TailwindCSS + GSAP
+> **Plataformas:** Web + Android (`com.cco.wms` y `com.cco.rendiciones`, OTA gratuito GitHub Releases + Supabase)
+> **Historial de cambios reciente:** ver [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
 
 ## 1. Arquitectura General
 
 ```
-┌─────────────────────────────────────────────────────────┐
+┌──────────────────────────────────────────────────────────┐
 │                    FRONTEND (React 18)                   │
-│  Vite 5 · TailwindCSS · GSAP · React Query · Zustand   │
-├──────────┬──────────┬───────────┬──────────┬────────────┤
-│ Dashboard│ Inbound  │ Outbound  │ Queries  │   Admin    │
-│          │ WMS      │ Picking   │ Lotes    │   Roles    │
-│          │ Entry    │ Packing   │ NV Hist  │   Users    │
-│          │ Recepción│ Shipping  │ Heatmap  │   Import   │
-├──────────┴──────────┴───────────┴──────────┴────────────┤
+│  Vite 5 · TailwindCSS · GSAP · React Query · Zustand     │
+├──────────┬──────────┬───────────┬──────────┬─────────────┤
+│ Panel    │ Inbound  │ Outbound  │ Invent.  │ Gestión     │
+│ PTM      │ Recepc.  │ Picking   │ BI / FEFO│ Post-Venta  │
+│ Ingresar │ Put-Away │ Packing   │ Traspasos│ Calidad ISO │
+│ TV/Dash  │ Import   │ Cubicaje  │ Ubicac.  │ Rendiciones │
+├──────────┴──────────┴───────────┴──────────┴─────────────┤
 │                      TMS (Transporte)                    │
-│  Control Tower · Rutas · Conductores · App Móvil · Patio│
-├─────────────────────────────────────────────────────────┤
+│  Control Tower · Rutas · Conductores · App Móvil · Patio │
+├──────────────────────────────────────────────────────────┤
 │                   SERVICIOS & HOOKS                      │
-│  AuthContext · Realtime · SyncManager · BarcodeScanner  │
+│  AuthContext · Realtime · SyncManager · BarcodeScanner   │
 ├─────────────────────────────────────────────────────────┤
 │                    BACKEND (Supabase)                     │
 │  PostgreSQL · RLS · RPC Functions · Realtime · Storage  │

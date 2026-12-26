@@ -1,9 +1,16 @@
 # Panel PTM — Manual funcional, reglas e indicadores
 
-> **Versión auditada:** CCO `1.55.155`
-> **Fecha de revisión:** 15-08-2026
+> **Versión auditada:** CCO `1.55.190`
+> **Fecha de revisión:** 26-12-2026
 > **Alcance:** comportamiento implementado en el frontend y funciones vigentes de Supabase.
 > **Propósito:** servir como fuente única para operación, soporte, auditoría, capacitación y futuras mejoras.
+
+> ### Actualizaciones vigentes (`v1.55.184` – `v1.55.190`)
+> - **Sin pestaña Consolidados**: la pestaña `Consolidados` fue retirada de `/panel/ingresar` por desuso.
+> - **Ingreso Rápido + Cola de Sesión (`FormNV.jsx`)**: selector de canal con indicador deslizante GSAP, clasificación en 1 clic, **barra de fechas clave siempre visible** (`F. Aprobación Real`, `F. Compromiso +2 d háb. CL`, `F. Despacho`) con accesos rápidos (`Hoy`, `Próx. hábil`, `Ayer`) y alertas de días inhábiles/feriados de Chile.
+> - **Torre de Control (`ControlTowerViews.jsx`)**: vistas intercambiables `Compacta`, `Tarjetas` y `Kanban`, semáforo SLA, filtros de urgencia y barra *Transportes en Ruta* con badges por transportista.
+> - **Modal de Detalle N.V. (Formato 2)**: modal amplio de 2 columnas sin stepper vertical de Progreso, botón de avance rápido en cabecera y resumen lateral fijo.
+> - **Calendario Oficial de Feriados de Chile (`src/lib/feriadosChile.js`)**: todos los cálculos de fecha compromiso, SLA, atrasos, tiempos de ciclo y rankings descuentan sábados, domingos y feriados oficiales de Chile (fijos y móviles).
 
 ---
 
@@ -16,7 +23,7 @@ El Panel PTM administra el ciclo logístico de una Nota de Venta (N.V.) desde su
 - pausas justificadas en Shipping;
 - incidencias y reaperturas;
 - consulta y trazabilidad;
-- indicadores operacionales, SLA, Fill Rate y OTIF;
+- indicadores operacionales, SLA, Fill Rate y OTIF (en días hábiles reales de Chile);
 - visualización en Modo TV;
 - dashboards configurables;
 - catálogos de transportistas y vendedores;

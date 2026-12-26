@@ -69,6 +69,13 @@ const MODULE_META = {
     owner: 'Servicio Técnico',
     color: '#ec4899'
   },
+  rendiciones: {
+    label: 'Rendiciones',
+    section: 'rendiciones',
+    description: 'Rendiciones de gastos técnicos, APK Rendiciones, aprobación, filtros y exportación.',
+    owner: 'Administración / Gerencia',
+    color: '#6366f1'
+  },
   tms: {
     label: 'TMS Transporte',
     section: 'wms',
@@ -106,6 +113,7 @@ const SERVICE_MODULE = {
   builderService: 'panel',
   configService: 'panel',
   postventaService: 'postventa',
+  rendicionesService: 'rendiciones',
   tmsService: 'tms',
   asistenteService: 'asistente',
   iamService: 'admin',
