@@ -19,7 +19,9 @@ import {
   X,
   LayoutList,
   LayoutGrid,
-  Kanban
+  Kanban,
+  ArrowRight,
+  Trash2
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PanelModal from '../PanelModal';
@@ -70,7 +72,8 @@ import {
   hoyChileIso,
   NvCardItem,
   NvCompactRow,
-  NvKanbanBoard
+  NvKanbanBoard,
+  TransportBadge
 } from '../ingresar/components/ControlTowerViews';
 import { puedeVerInformeDiario } from '../ingresar/dailyReport';
 import { useFormNVStore } from '../ingresar/store/useFormNVStore';
@@ -109,102 +112,7 @@ function calcFechaCompromiso(aprob, aprobReal) {
   return `${r.getFullYear()}-${String(r.getMonth() + 1).padStart(2, '0')}-${String(r.getDate()).padStart(2, '0')}`;
 }
 
-// ── Stepper — timeline del flujo (port fiel) ────────────────────────────────
-const STEPS = [
-  { label: 'Registrada', dateKey: 'fecha_registro_nv' },
-  { label: 'Aprobada', dateKey: 'fecha_aprobacion' },
-  { label: 'En Proceso', dateKey: 'fecha_en_proceso' },
-  { label: 'Shipping', dateKey: 'fecha_shipping' },
-  { label: 'Despachada', dateKey: 'fecha_despacho' },
-  { label: 'En Ruta', dateKey: 'fecha_en_ruta' },
-  { label: 'Entregada', dateKey: 'fecha_entregado' }
-];
-function diffDias(a, b) {
-  if (!a || !b) return null;
-  const ta = new Date(a).getTime(),
-    tb = new Date(b).getTime();
-  if (isNaN(ta) || isNaN(tb)) return null;
-  const d = Math.round((tb - ta) / 86400000);
-  return d >= 0 ? d : null;
-}
-function Stepper({ data }) {
-  const dates = STEPS.map((s) => soloFecha(data[s.dateKey]));
-  let lastCompleted = -1;
-  for (let i = dates.length - 1; i >= 0; i--) {
-    if (dates[i]) {
-      lastCompleted = i;
-      break;
-    }
-  }
-  return (
-    <div className="flex flex-col gap-0">
-      {STEPS.map((step, i) => {
-        const fecha = dates[i];
-        const completed = !!fecha;
-        const isCurrent = i === lastCompleted;
-        const prevFecha = i > 0 ? dates[i - 1] : '';
-        const dias = i > 0 && fecha && prevFecha ? diffDias(prevFecha, fecha) : null;
-        const slow = dias !== null && dias > 3;
-        return (
-          <div key={step.label} className="flex items-start gap-3" style={{ minHeight: 44 }}>
-            <div className="flex flex-col items-center w-5 shrink-0">
-              {i > 0 && (
-                <div
-                  className="w-0.5 h-3"
-                  style={{ background: completed ? (slow ? '#ef4444' : '#22c55e') : '#e5e7eb' }}
-                />
-              )}
-              {i === 0 && <div className="h-1" />}
-              <div
-                className={`rounded-full shrink-0 flex items-center justify-center transition-all ${isCurrent ? 'w-5 h-5 ring-4 ring-orange-100' : completed ? 'w-4 h-4' : 'w-3.5 h-3.5 border-2 border-gray-300'}`}
-                style={{
-                  background: isCurrent ? '#f57c00' : completed ? '#22c55e' : 'transparent'
-                }}
-              >
-                {completed && (
-                  <svg
-                    className="w-2.5 h-2.5 text-white"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={3}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-              </div>
-              {i < STEPS.length - 1 && (
-                <div
-                  className="w-0.5 flex-1 min-h-[8px]"
-                  style={{ background: completed && dates[i + 1] ? '#22c55e' : '#e5e7eb' }}
-                />
-              )}
-            </div>
-            <div className="flex-1 min-w-0 pb-1 pt-0.5">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[12px] font-semibold ${isCurrent ? 'text-orange-600' : completed ? 'text-gray-800' : 'text-gray-400'}`}
-                >
-                  {step.label}
-                </span>
-                {dias !== null && (
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${slow ? 'bg-red-50 text-red-500' : 'bg-gray-100 text-gray-500'}`}
-                  >
-                    {dias}d
-                  </span>
-                )}
-              </div>
-              {fecha && <span className="text-[11px] text-gray-400 font-medium">{fecha}</span>}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Modal de detalle (panel lateral, port fiel del ModalDetalle) ────────────
+// ── Modal de detalle amplio en 2 columnas (Formato 2 · Jira/Odoo/Shopify) ──
 function DetalleDrawer({
   item,
   puedeEscribir,
@@ -536,731 +444,849 @@ function DetalleDrawer({
     }
   };
 
-  return createPortal(
-    <div className="panel-portal fixed inset-0 z-[120] flex justify-end" onClick={onClose}>
-      {faltantesEntrega && <div onClick={(event) => event.stopPropagation()}><EntregaIncompletaModal faltantes={faltantesEntrega} onClose={() => setFaltantesEntrega(null)} /></div>}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md bg-white h-full flex flex-col shadow-2xl anim-fade-up"
-      >
-        {/* Header */}
-        <div className="shrink-0 bg-white border-b border-gray-200 px-5 py-4 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[16px] font-bold text-gray-900">NV {item.nv}</span>
-              <CanalBadge canal={item.canal} />
-              {String(item.canal).toLowerCase() === 'varios' && (
-                <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">{data?.varios_tipo || item.variosTipo || 'Sin especificar'}</span>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-1">
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ background: colorFor(item.estado) }}
-              />
-              <span className="text-[12px] text-gray-500">{item.estado}</span>
-            </div>
-            {item.canal === 'ptm' && <div className="mt-2"><OrangeAsociada numero={data?.nv_orange || item.nvOrangeAsociada} /></div>}
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 text-lg"
-          >
-            ✕
-          </button>
-        </div>
+  const modalRef = useRef(null);
+  const todayIso = useMemo(() => hoyChileIso(), []);
 
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!modalRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        modalRef.current,
+        { opacity: 0, y: 14, scale: 0.98 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'power3.out', clearProps: 'transform' }
+      );
+    }, modalRef);
+    return () => ctx.revert();
+  }, []);
+
+  const estadoActual = detailVal('estado') || data?.estado || item.estado;
+  const sla = useMemo(
+    () =>
+      computeSlaMeta(
+        {
+          estado: estadoActual,
+          fechaCompromiso: detailVal('fecha_compromiso') || data?.fecha_compromiso,
+          fechaAprobacion: data?.fecha_aprobacion,
+          fechaAprobacionReal: detailVal('fecha_aprobacion_real') || data?.fecha_aprobacion_real,
+          shippingSubestado: data?.shipping_subestado
+        },
+        todayIso
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [estadoActual, edit.fecha_compromiso, edit.fecha_aprobacion_real, data, todayIso]
+  );
+
+  const dirtyCount = Object.keys(dirty).length;
+  const avanzandoEstado = Boolean(siguienteDetalle && estadoActual === siguienteDetalle);
+  const puedeAvanzar =
+    Boolean(data && puedeEscribir && !isLocked && siguienteDetalle && !data?.shipping_subestado);
+
+  const INCIDENCIA_SHORT = {
+    'PROBLEMAS DE DIRECCIÓN': 'Dirección',
+    'PROBLEMAS DE TRANSPORTE': 'Transporte',
+    'PROBLEMA DE ARMADO': 'Armado',
+    OTRO: 'Otro'
+  };
+
+  return createPortal(
+    <div
+      className="panel-portal fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5"
+      onClick={onClose}
+    >
+      {faltantesEntrega && (
+        <div onClick={(event) => event.stopPropagation()}>
+          <EntregaIncompletaModal
+            faltantes={faltantesEntrega}
+            onClose={() => setFaltantesEntrega(null)}
+          />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]" />
+      <div
+        ref={modalRef}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-5xl max-h-[94vh] sm:max-h-[90vh] bg-white rounded-2xl sm:rounded-[1.4rem] flex flex-col shadow-[0_24px_70px_-18px_rgba(15,23,42,0.45)] border border-slate-200/90 overflow-hidden"
+      >
+        {/* ── Header del Modal ── */}
+        <header className="shrink-0 bg-white border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+            <h2 className="text-[18px] sm:text-[20px] font-black text-slate-900 tracking-tight">
+              NV {item.nv}
+            </h2>
+            <CanalBadge canal={item.canal} />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] font-bold text-slate-700">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ background: colorFor(estadoActual) }}
+              />
+              {estadoActual}
+            </span>
+            {String(item.canal).toLowerCase() === 'varios' && (
+              <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700">
+                {data?.varios_tipo || item.variosTipo || 'Sin especificar'}
+              </span>
+            )}
+            {esUrgente && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10.5px] font-bold text-red-700">
+                🚨 Urgente
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            {puedeAvanzar && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDetailField('estado', avanzandoEstado ? data.estado : siguienteDetalle)
+                }
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12.5px] font-bold transition-all active:scale-[0.98] ${
+                  avanzandoEstado
+                    ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-200'
+                    : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'
+                }`}
+                title={
+                  avanzandoEstado
+                    ? `Clic para volver a ${data.estado}`
+                    : `Preparar avance a ${siguienteDetalle}`
+                }
+              >
+                <span>
+                  {avanzandoEstado
+                    ? `✓ Avanzar a ${siguienteDetalle}`
+                    : `Avanzar a ${siguienteDetalle}`}
+                </span>
+                {!avanzandoEstado && <ArrowRight size={14} />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar detalle"
+              className="w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </header>
+
+        {/* ── Cuerpo en 2 columnas (Izquierda: edición · Derecha: Resumen de Orden) ── */}
         <div className="flex-1 overflow-y-auto min-h-0">
           {!data && loading ? (
             <div className="py-20 text-center">
-              <span className="inline-block w-6 h-6 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-              <p className="text-sm text-gray-400 mt-3">Cargando datos…</p>
+              <span className="inline-block w-6 h-6 border-2 border-slate-300 border-t-orange-500 rounded-full animate-spin" />
+              <p className="text-sm text-slate-400 mt-3">Cargando datos…</p>
             </div>
           ) : !data ? (
-            <div className="py-20 text-center text-sm text-gray-400">
+            <div className="py-20 text-center text-sm text-slate-400">
               No se pudieron cargar los datos de esta NV.
             </div>
           ) : (
-            <div className="p-5 space-y-5">
-              {/* ── SOLO LECTURA: datos comerciales de la N.V. ── */}
-              <section>
-                <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                  Información
-                </h3>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { l: 'Cliente', v: data.cliente },
-                    { l: 'Vendedor', v: data.vendedor },
-                    { l: 'C. Costo', v: data.ccosto || data.centro_costo },
-                    { l: 'División', v: data.division },
-                    ...(String(item.canal).toLowerCase() === 'varios' ? [{ l: 'Tipo de Varios', v: data.varios_tipo || 'Sin especificar' }] : []),
-                    { l: 'Tipo de N.V.', v: data.tipo_nv || 'Sin clasificar' }
-                  ]
-                    .filter((x) => x.v)
-                    .map((x) => (
-                      <div key={x.l} className="bg-gray-50 rounded-lg px-3 py-2">
-                        <div className="text-[9px] uppercase tracking-wide text-gray-400 font-semibold mb-0.5">
-                          {x.l}
-                        </div>
-                        <div
-                          className="text-[13px] text-gray-800 font-medium truncate"
-                          title={x.v || ''}
-                        >
-                          {x.v}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                  Progreso
-                </h3>
-                <div className="bg-gray-50 rounded-xl p-3">
-                  <Stepper data={data} />
-                </div>
-              </section>
-
-              {data?.reabierta && (
-                <section className="rounded-xl border border-orange-200 bg-orange-50/80 px-4 py-3">
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 h-9 w-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center">
-                      <Undo2 size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-black uppercase tracking-[0.16em] text-orange-700">
-                        N.V. reabierta
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-800">
-                        {data.motivo_reapertura || 'Sin motivo informado.'}
-                      </div>
-                      {data.fecha_reapertura && (
-                        <div className="mt-1 text-xs text-slate-500">
-                          Aprobada el {soloFecha(data.fecha_reapertura)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {isLocked ? (
-                <>
-                  <section className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] min-h-full">
+              {/* ── COLUMNA IZQUIERDA (65%): Edición completa sin scroll en desktop ── */}
+              <div className="p-4 sm:p-6 space-y-5">
+                {data?.reabierta && (
+                  <section className="rounded-xl border border-orange-200 bg-orange-50/80 px-4 py-3">
                     <div className="flex items-start gap-3">
-                      <div className="mt-0.5 h-10 w-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center">
-                        <LockKeyhole size={18} />
+                      <div className="mt-0.5 h-8 w-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+                        <Undo2 size={15} />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[11px] font-black uppercase tracking-[0.16em] text-red-700">
-                          N.V. entregada bloqueada
+                        <div className="text-[10px] font-black uppercase tracking-[0.14em] text-orange-700">
+                          N.V. reabierta
                         </div>
-                        <div className="mt-1 text-sm text-slate-700">
-                          Esta N.V. no puede editarse directo para no alterar el cumplimiento
-                          OTIF/SLA. Cualquier cambio debe pasar por una solicitud de reapertura
-                          aprobada por otro rol.
+                        <div className="mt-0.5 text-[13px] font-semibold text-slate-800">
+                          {data.motivo_reapertura || 'Sin motivo informado.'}
                         </div>
+                        {data.fecha_reapertura && (
+                          <div className="text-[11px] text-slate-500">
+                            Aprobada el {soloFecha(data.fecha_reapertura)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </section>
+                )}
 
-                  <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                        <AlertTriangle size={18} />
+                {isLocked ? (
+                  <div className="space-y-4">
+                    <section className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3.5">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 h-9 w-9 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                          <LockKeyhole size={17} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-red-700">
+                            N.V. entregada bloqueada
+                          </div>
+                          <div className="mt-1 text-[13px] text-slate-700">
+                            No puede editarse directo para proteger OTIF/SLA. Usa solicitud de
+                            reapertura o reporta incidencia post-entrega.
+                          </div>
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-[11px] font-black uppercase tracking-[0.16em] text-amber-800">
-                          Problema de armado · Bodega
+                    </section>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+                        <div className="flex items-start gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                            <AlertTriangle size={16} />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-[11px] font-black uppercase tracking-[0.12em] text-amber-800">
+                              Problema de armado · Bodega
+                            </h3>
+                            <p className="mt-0.5 text-[11.5px] text-slate-600">
+                              Registra error post-entrega sin reabrir la N.V.
+                            </p>
+                          </div>
+                        </div>
+                        {data?.incidencia_origen === 'POST_ENTREGA' && (
+                          <div className="rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-xs text-slate-700">
+                            <div className="font-bold text-amber-800">Incidencia abierta · Bodega</div>
+                            <div className="mt-1">{data.observaciones_incidencia}</div>
+                          </div>
+                        )}
+                        {puedeEscribir && (
+                          <div className="space-y-2">
+                            <textarea
+                              value={warehouseIncident}
+                              onChange={(e) => setWarehouseIncident(e.target.value)}
+                              className="field-input min-h-[76px] resize-y"
+                              placeholder="Describe qué producto se armó mal y cómo fue detectado..."
+                            />
+                            <button
+                              type="button"
+                              onClick={onReportarIncidenciaBodega}
+                              disabled={reportingWarehouseIncident}
+                              className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                            >
+                              {reportingWarehouseIncident
+                                ? 'Reportando...'
+                                : 'Reportar incidencia a Bodega'}
+                            </button>
+                          </div>
+                        )}
+                      </section>
+
+                      <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                        <h3 className="text-[11px] font-black uppercase tracking-[0.12em] text-slate-600">
+                          Solicitud de reapertura
                         </h3>
-                        <p className="mt-1 text-xs text-slate-600">
-                          Registra un error detectado después de la entrega sin reabrir ni modificar
-                          el estado de la N.V.
-                        </p>
-                      </div>
-                    </div>
-                    {data?.incidencia_origen === 'POST_ENTREGA' && (
-                      <div className="mt-3 rounded-xl border border-amber-200 bg-white px-3 py-3 text-xs text-slate-700">
-                        <div className="font-bold text-amber-800">
-                          Incidencia abierta asignada a Bodega
-                        </div>
-                        <div className="mt-1">{data.observaciones_incidencia}</div>
-                      </div>
-                    )}
-                    {puedeEscribir && (
-                      <div className="mt-3 space-y-2">
-                        <textarea
-                          value={warehouseIncident}
-                          onChange={(e) => setWarehouseIncident(e.target.value)}
-                          className="field-input min-h-[84px] resize-y"
-                          placeholder="Describe qué producto se armó mal y cómo fue detectado..."
-                        />
-                        <button
-                          type="button"
-                          onClick={onReportarIncidenciaBodega}
-                          disabled={reportingWarehouseIncident}
-                          className="w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                        >
-                          {reportingWarehouseIncident
-                            ? 'Reportando...'
-                            : 'Reportar incidencia a Bodega'}
-                        </button>
-                      </div>
-                    )}
-                  </section>
-
-                  <section>
-                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                      Solicitud de reapertura
-                    </h3>
-                    {solicitudesLoading ? (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
-                        Cargando solicitudes...
-                      </div>
-                    ) : solicitudPendiente ? (
-                      <div className="space-y-3">
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                          <div className="flex items-start gap-3">
-                            <div className="mt-0.5 h-9 w-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                              <RefreshCcw size={16} />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-black uppercase tracking-[0.16em] text-amber-700">
+                        {solicitudesLoading ? (
+                          <div className="text-xs text-slate-500">Cargando solicitudes...</div>
+                        ) : solicitudPendiente ? (
+                          <div className="space-y-3">
+                            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+                              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-700">
                                 Solicitud pendiente
                               </div>
-                              <div className="mt-1 text-sm font-semibold text-slate-800">
+                              <div className="mt-1 text-xs font-semibold text-slate-800">
                                 {solicitudPendiente.motivo}
                               </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Solicitada por{' '}
-                                {solicitudPendiente.solicitada_por_nombre || 'Usuario'} el{' '}
+                              <div className="mt-1 text-[11px] text-slate-500">
+                                Por {solicitudPendiente.solicitada_por_nombre || 'Usuario'} el{' '}
                                 {soloFecha(solicitudPendiente.solicitada_at)}
                               </div>
                             </div>
-                          </div>
-                        </div>
-
-                        {puedeAprobarReapertura && (
-                          <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-4">
-                            <div className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700">
-                              Resolución centralizada
-                            </div>
-                            <p className="mt-1 text-xs leading-5 text-blue-700">
-                              Esta solicitud se aprueba o rechaza desde la nueva bandeja, junto a
-                              todas las solicitudes pendientes.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onClose();
-                                navigate('/panel/reaperturas');
-                              }}
-                              className="mt-3 w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
-                            >
-                              Abrir bandeja de reaperturas
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ) : puedeEscribir ? (
-                      <div className="space-y-3">
-                        <textarea
-                          value={reopenReason}
-                          onChange={(e) => setReopenReason(e.target.value)}
-                          className="field-input min-h-[96px] resize-y"
-                          placeholder="Motivo obligatorio de reapertura: por qué se necesita devolver esta N.V. a En Proceso..."
-                        />
-                        <button
-                          type="button"
-                          onClick={onSolicitarReapertura}
-                          disabled={requestingReopen}
-                          className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                        >
-                          {requestingReopen ? 'Enviando solicitud...' : 'Solicitar reapertura'}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
-                        Solo un usuario con permisos de gestión puede solicitar la reapertura.
-                      </div>
-                    )}
-                  </section>
-                </>
-              ) : !puedeEscribir ? (
-                <div className="text-xs text-gray-400 bg-gray-50 rounded-lg px-4 py-3">
-                  Solo lectura · necesitas el permiso <b>manage_panel</b> para editar.
-                </div>
-              ) : (
-                <>
-                  <section>
-                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                      Estado y Logística
-                    </h3>
-                    <label className="field-label">Estado</label>
-                    <div className="mb-3">
-                      <PillNavEstado
-                        items={estadosDetalle.map((c) => ({
-                          value: c,
-                          label: c,
-                          color: colorFor(c)
-                        }))}
-                        active={detailVal('estado')}
-                        onSelect={(c) => setDetailField('estado', c)}
-                      />
-                    </div>
-                    {entregaDetalle() && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-800">{entregaDetalle().message}</div>}
-                    <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
-                      {data?.shipping_subestado
-                        ? 'Esta N.V. está pausada en Shipping. Reactívala antes de avanzar.'
-                        : siguienteDetalle
-                          ? `Secuencia obligatoria: desde ${data?.estado} solo se permite avanzar a ${siguienteDetalle}.`
-                          : 'Estado final bloqueado. Usa reapertura o incidencia post-entrega según corresponda.'}
-                    </div>
-
-                    {data?.estado === 'En Ruta' && (
-                      <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                        <div className="flex items-start gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                            <Undo2 size={16} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-700">
-                              Corrección de estado
-                            </div>
-                            <p className="mt-1 text-xs text-slate-600">
-                              Úsala solo si la N.V. fue enviada a En Ruta por error. Volverá a
-                              Shipping y la acción quedará registrada.
-                            </p>
-                          </div>
-                        </div>
-
-                        {!showStateCorrection ? (
-                          <button
-                            type="button"
-                            onClick={() => setShowStateCorrection(true)}
-                            className="mt-3 w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-bold text-amber-800 hover:bg-amber-100"
-                          >
-                            Corregir y volver a Shipping
-                          </button>
-                        ) : (
-                          <div className="mt-3 space-y-2">
-                            <textarea
-                              value={correctionReason}
-                              onChange={(e) => setCorrectionReason(e.target.value)}
-                              maxLength={500}
-                              className="field-input min-h-[84px] resize-y"
-                              placeholder="Motivo obligatorio: explica por qué se debe devolver a Shipping..."
-                            />
-                            <div className="grid grid-cols-2 gap-2">
+                            {puedeAprobarReapertura && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setShowStateCorrection(false);
-                                  setCorrectionReason('');
+                                  onClose();
+                                  navigate('/panel/reaperturas');
                                 }}
-                                disabled={correctingState}
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-600 disabled:opacity-50"
+                                className="w-full rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
                               >
-                                Cancelar
+                                Abrir bandeja de reaperturas
                               </button>
-                              <button
-                                type="button"
-                                onClick={onCorregirEstadoAShipping}
-                                disabled={correctingState}
-                                className="rounded-xl bg-amber-600 px-3 py-2.5 text-sm font-bold text-white disabled:opacity-50"
-                              >
-                                {correctingState ? 'Corrigiendo...' : 'Confirmar corrección'}
-                              </button>
-                            </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    )}
-
-                    {data?.estado === 'Shipping' && (
-                      <div className="mb-4 rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
-                        <div className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-700">
-                          Control de Shipping
-                        </div>
-                        {data.shipping_subestado ? (
-                          <div className="mt-3 space-y-3">
-                            <div className="rounded-xl border border-violet-200 bg-white px-3 py-3">
-                              <div className="text-sm font-bold text-slate-800">
-                                {SHIPPING_SUBESTADOS.find(
-                                  (item) => item.value === data.shipping_subestado
-                                )?.label || data.shipping_subestado}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                {data.shipping_pausa_motivo || 'Sin detalle.'}
-                              </div>
-                              <div className="mt-2 text-[11px] font-semibold text-violet-700">
-                                {data.shipping_pausa_elegible_sla
-                                  ? 'Pausa válida: temporalmente fuera de SLA/OTIF.'
-                                  : 'El atraso previo se mantiene en los indicadores.'}
-                              </div>
-                            </div>
+                        ) : puedeEscribir ? (
+                          <div className="space-y-2">
+                            <textarea
+                              value={reopenReason}
+                              onChange={(e) => setReopenReason(e.target.value)}
+                              className="field-input min-h-[76px] resize-y"
+                              placeholder="Motivo obligatorio para devolver esta N.V. a En Proceso..."
+                            />
                             <button
                               type="button"
-                              onClick={() => onGestionarPausa(null)}
-                              disabled={savingPause}
-                              className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                              onClick={onSolicitarReapertura}
+                              disabled={requestingReopen}
+                              className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-50"
                             >
-                              {savingPause ? 'Reactivando...' : 'Reactivar N.V. para despacho'}
+                              {requestingReopen ? 'Enviando...' : 'Solicitar reapertura'}
                             </button>
                           </div>
                         ) : (
-                          <div className="mt-3 space-y-3">
-                            <div className="grid grid-cols-2 gap-2">
-                              {SHIPPING_SUBESTADOS.map((option) => (
-                                <button
-                                  key={option.value}
-                                  type="button"
-                                  onClick={() => setPauseChoice(option.value)}
-                                  className={`rounded-xl border px-3 py-3 text-xs font-bold ${pauseChoice === option.value ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
-                                >
-                                  {option.label}
-                                </button>
-                              ))}
-                            </div>
-                            {pauseChoice && (
-                              <>
-                                <textarea
-                                  value={pauseReason}
-                                  onChange={(e) => setPauseReason(e.target.value)}
-                                  className="field-input min-h-[76px] resize-y"
-                                  placeholder="Motivo obligatorio y responsable de resolverlo..."
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => onGestionarPausa(pauseChoice)}
-                                  disabled={savingPause}
-                                  className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                                >
-                                  {savingPause ? 'Guardando...' : 'Pausar Shipping'}
-                                </button>
-                              </>
-                            )}
+                          <div className="text-xs text-slate-500">
+                            Solo un usuario con permisos de gestión puede solicitar reapertura.
                           </div>
                         )}
+                      </section>
+                    </div>
+                  </div>
+                ) : !puedeEscribir ? (
+                  <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+                    Solo lectura · necesitas el permiso <b>manage_panel</b> para editar.
+                  </div>
+                ) : (
+                  <>
+                    {/* Aviso de requisitos faltantes si está marcando Entregado */}
+                    {entregaDetalle() && (
+                      <div
+                        role="status"
+                        className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800"
+                      >
+                        {entregaDetalle().message}
                       </div>
                     )}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="field-label">Tipo Despacho</label>
-                        <select
-                          value={detailVal('tipo_despacho')}
-                          onChange={(e) => setDetailField('tipo_despacho', e.target.value)}
-                          className="field-input"
-                        >
-                          <option value="">—</option>
-                          {(opts?.tiposDespacho || TIPOS_DESPACHO).map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
+
+                    {/* 1. LOGÍSTICA Y TRANSPORTE */}
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-[13px] font-extrabold text-slate-900">
+                          Logística y Transporte
+                        </h3>
+                        {estadosDetalle.length > 1 && (
+                          <span className="text-[11px] text-slate-400 hidden sm:inline">
+                            {avanzandoEstado
+                              ? `Se guardará como ${siguienteDetalle}`
+                              : `Siguiente paso: ${siguienteDetalle}`}
+                          </span>
+                        )}
                       </div>
-                      <div>
-                        <label className="field-label">Transportista</label>
-                        {transportistasOpts.length > 0 ? (
+
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                        <div>
+                          <label className="field-label">Tipo Despacho</label>
                           <select
-                            value={detailVal('transportista')}
-                            onChange={(e) => setDetailField('transportista', e.target.value)}
+                            value={detailVal('tipo_despacho')}
+                            onChange={(e) => setDetailField('tipo_despacho', e.target.value)}
                             className="field-input"
                           >
                             <option value="">—</option>
-                            {(detailVal('transportista') &&
-                            !transportistasOpts.includes(detailVal('transportista'))
-                              ? [detailVal('transportista'), ...transportistasOpts]
-                              : transportistasOpts
-                            ).map((t) => (
+                            {(opts?.tiposDespacho || TIPOS_DESPACHO).map((t) => (
                               <option key={t} value={t}>
                                 {t}
                               </option>
                             ))}
                           </select>
-                        ) : (
-                          <input
-                            type="text"
-                            value={detailVal('transportista')}
-                            onChange={(e) => setDetailField('transportista', e.target.value)}
-                            className="field-input"
-                          />
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between mt-3 px-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-red-500 text-sm">🚨</span>
-                        <span className="text-[13px] font-medium text-gray-700">
-                          Marcar como Urgente
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setDetailField('urgente', esUrgente ? 'false' : 'true')}
-                        className={`relative w-11 h-6 rounded-full transition-colors ${esUrgente ? 'bg-red-500' : 'bg-gray-200'}`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${esUrgente ? 'translate-x-5' : ''}`}
-                        />
-                      </button>
-                    </div>
-                  </section>
+                        </div>
 
-                  <section>
-                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                      Fechas
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="field-label">
-                          F. Aprobación Real{' '}
-                          <span className="normal-case font-semibold text-gray-400">
-                            (no editable)
-                          </span>
-                        </label>
-                        <input
-                          type="date"
-                          value={detailVal('fecha_aprobacion_real')}
-                          readOnly
-                          className="field-input bg-gray-50 text-gray-500 cursor-not-allowed"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">
-                          F. Compromiso{' '}
-                          <span
-                            className="normal-case font-semibold"
-                            style={{ color: detailVal('fecha_compromiso') ? ACCENT : '#9ca3af' }}
-                          >
-                            (auto)
-                          </span>
-                        </label>
-                        <input
-                          type="date"
-                          value={detailVal('fecha_compromiso')}
-                          readOnly
-                          className="field-input bg-gray-50 text-gray-500 cursor-not-allowed"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">F. Facturación</label>
-                        <input
-                          type="date"
-                          value={detailVal('fecha_facturacion')}
-                          onChange={(e) => setDetailField('fecha_facturacion', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">F. Despacho</label>
-                        <input
-                          type="date"
-                          value={detailVal('fecha_despacho')}
-                          onChange={(e) => setDetailField('fecha_despacho', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                    </div>
-                  </section>
-
-                  <section>
-                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                      Documentos
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="field-label">Factura</label>
-                        <input
-                          type="text"
-                          value={detailVal('factura')}
-                          onChange={(e) => setDetailField('factura', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Guía</label>
-                        <input
-                          type="text"
-                          value={detailVal('guia')}
-                          onChange={(e) => setDetailField('guia', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">N° Envío</label>
-                        <input
-                          type="text"
-                          value={detailVal('numero_envio')}
-                          onChange={(e) => setDetailField('numero_envio', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Bultos</label>
-                        <input
-                          type="number"
-                          min="1"
-                          step="1"
-                          value={detailVal('bultos')}
-                          onChange={(e) => setDetailField('bultos', e.target.value)}
-                          className="field-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Valor Factura</label>
-                        <FacturaClpInput value={detailVal('valor_factura')} onChange={(value) => setDetailField('valor_factura', value)} onValidityChange={(valid) => setFacturaInvalida(!valid)} />
-                      </div>
-                    </div>
-                  </section>
-
-                  {puedeReportarIncidencia && (
-                    <section>
-                      <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                        Reporte de errores / incidencias
-                      </h3>
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-500 mb-3">
-                        Declara incidencias logísticas para esta N.V. mientras esté en proceso
-                        operativo y aliméntalas al dashboard por vendedor.
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {INCIDENCIAS_NV.map((tipo) => {
-                          const active = detailVal('incidencia') === tipo;
-                          const Icon =
-                            tipo === 'PROBLEMAS DE DIRECCIÓN'
-                              ? MapPinned
-                              : tipo === 'PROBLEMAS DE TRANSPORTE'
-                                ? Truck
-                                : AlertTriangle;
-                          return (
-                            <button
-                              key={tipo}
-                              type="button"
-                              onClick={() => {
-                                const nextActive = !active;
-                                setDetailField('incidencia', nextActive ? tipo : '');
-                                setDetailField(
-                                  'estado_incidencia',
-                                  nextActive
-                                    ? detailVal('estado_incidencia') || 'ABIERTA'
-                                    : 'ABIERTA'
-                                );
-                                if (!nextActive) setDetailField('observaciones_incidencia', '');
-                              }}
-                              className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition-all ${
-                                active
-                                  ? 'border-orange-500 bg-orange-500 text-white shadow-sm'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-orange-300 hover:bg-orange-50'
-                              }`}
-                            >
-                              <Icon size={14} />
-                              {tipo}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {detailVal('incidencia') && (
-                        <div className="mt-3 grid grid-cols-1 gap-3">
-                          <div>
-                            <label className="field-label">Estado incidencia</label>
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <label className="field-label !mb-0">Transportista</label>
+                            {detailVal('transportista') && (
+                              <TransportBadge
+                                transportista={detailVal('transportista')}
+                                estado={estadoActual}
+                                compact
+                              />
+                            )}
+                          </div>
+                          {transportistasOpts.length > 0 ? (
                             <select
-                              value={detailVal('estado_incidencia') || 'ABIERTA'}
-                              onChange={(e) => setDetailField('estado_incidencia', e.target.value)}
+                              value={detailVal('transportista')}
+                              onChange={(e) => setDetailField('transportista', e.target.value)}
                               className="field-input"
                             >
-                              {ESTADOS_INCIDENCIA.map((item) => (
-                                <option key={item} value={item}>
-                                  {item}
+                              <option value="">—</option>
+                              {(detailVal('transportista') &&
+                              !transportistasOpts.includes(detailVal('transportista'))
+                                ? [detailVal('transportista'), ...transportistasOpts]
+                                : transportistasOpts
+                              ).map((t) => (
+                                <option key={t} value={t}>
+                                  {t}
                                 </option>
                               ))}
                             </select>
-                          </div>
-                          <div>
-                            <label className="field-label">Observaciones</label>
-                            <textarea
-                              value={detailVal('observaciones_incidencia')}
-                              onChange={(e) =>
-                                setDetailField('observaciones_incidencia', e.target.value)
-                              }
-                              className="field-input min-h-[88px] resize-y"
-                              placeholder="Ej: dirección incompleta, rechazo de zona, problema con transportista, contacto no responde..."
+                          ) : (
+                            <input
+                              type="text"
+                              value={detailVal('transportista')}
+                              onChange={(e) => setDetailField('transportista', e.target.value)}
+                              className="field-input"
                             />
-                          </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between sm:flex-col sm:items-center gap-1.5 pb-1">
+                          <span className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
+                            Urgente
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDetailField('urgente', esUrgente ? 'false' : 'true')}
+                            aria-pressed={esUrgente}
+                            className={`relative w-12 h-7 rounded-full transition-colors ${
+                              esUrgente ? 'bg-red-500 ring-2 ring-red-200' : 'bg-slate-200'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform ${
+                                esUrgente ? 'translate-x-5' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {data?.estado === 'En Ruta' && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
+                          {!showStateCorrection ? (
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11.5px] font-medium text-amber-800">
+                                ¿Enviada a En Ruta por error?
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setShowStateCorrection(true)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11.5px] font-bold text-amber-800 hover:bg-amber-100"
+                              >
+                                <Undo2 size={12} /> Corregir y volver a Shipping
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <textarea
+                                value={correctionReason}
+                                onChange={(e) => setCorrectionReason(e.target.value)}
+                                maxLength={500}
+                                className="field-input min-h-[70px] resize-y"
+                                placeholder="Motivo obligatorio (mín. 10 caracteres): explica por qué vuelve a Shipping..."
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowStateCorrection(false);
+                                    setCorrectionReason('');
+                                  }}
+                                  disabled={correctingState}
+                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={onCorregirEstadoAShipping}
+                                  disabled={correctingState}
+                                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                                >
+                                  {correctingState ? 'Corrigiendo...' : 'Confirmar corrección'}
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </section>
-                  )}
-                </>
-              )}
 
-              {result && (
-                <div
-                  className={`rounded-xl px-3.5 py-3 text-[13px] ${result.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-600 border border-red-100'}`}
-                >
-                  {result.success ? '✓ ' : '⚠ '}
-                  {result.message}
+                    {/* 2. FECHAS Y DOCUMENTOS */}
+                    <section className="space-y-3 pt-4 border-t border-slate-100">
+                      <h3 className="text-[13px] font-extrabold text-slate-900">
+                        Fechas y Documentos
+                      </h3>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="field-label">F. Aprobación</label>
+                          <input
+                            type="date"
+                            value={detailVal('fecha_aprobacion_real')}
+                            readOnly
+                            className="field-input bg-slate-50 text-slate-500 cursor-not-allowed"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">
+                            F. Compromiso{' '}
+                            <span
+                              className="normal-case font-semibold"
+                              style={{ color: detailVal('fecha_compromiso') ? ACCENT : '#9ca3af' }}
+                            >
+                              (auto)
+                            </span>
+                          </label>
+                          <input
+                            type="date"
+                            value={detailVal('fecha_compromiso')}
+                            readOnly
+                            className="field-input bg-slate-50 text-slate-500 cursor-not-allowed"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">F. Facturación</label>
+                          <input
+                            type="date"
+                            value={detailVal('fecha_facturacion')}
+                            onChange={(e) => setDetailField('fecha_facturacion', e.target.value)}
+                            className="field-input"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">F. Despacho</label>
+                          <input
+                            type="date"
+                            value={detailVal('fecha_despacho')}
+                            onChange={(e) => setDetailField('fecha_despacho', e.target.value)}
+                            className="field-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <div>
+                          <label className="field-label">Factura</label>
+                          <input
+                            type="text"
+                            value={detailVal('factura')}
+                            onChange={(e) => setDetailField('factura', e.target.value)}
+                            className="field-input"
+                            placeholder="Ej. 88291"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">Guía</label>
+                          <input
+                            type="text"
+                            value={detailVal('guia')}
+                            onChange={(e) => setDetailField('guia', e.target.value)}
+                            className="field-input"
+                            placeholder="Ej. 10928"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">N° Envío</label>
+                          <input
+                            type="text"
+                            value={detailVal('numero_envio')}
+                            onChange={(e) => setDetailField('numero_envio', e.target.value)}
+                            className="field-input"
+                            placeholder="OT / Tracking"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">Bultos</label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={detailVal('bultos')}
+                            onChange={(e) => setDetailField('bultos', e.target.value)}
+                            className="field-input"
+                            placeholder="1"
+                          />
+                        </div>
+                        <div className="col-span-2 sm:col-span-1">
+                          <label className="field-label">Valor CLP</label>
+                          <FacturaClpInput
+                            value={detailVal('valor_factura')}
+                            onChange={(value) => setDetailField('valor_factura', value)}
+                            onValidityChange={(valid) => setFacturaInvalida(!valid)}
+                          />
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 3. INCIDENCIAS */}
+                    {puedeReportarIncidencia && (
+                      <section className="space-y-2.5 pt-4 border-t border-slate-100">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-[13px] font-extrabold text-slate-900">Incidencias</h3>
+                          <span className="text-[11px] text-slate-400">
+                            Reportar / seleccionar incidencia logística
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {INCIDENCIAS_NV.map((tipo) => {
+                            const active = detailVal('incidencia') === tipo;
+                            const Icon =
+                              tipo === 'PROBLEMAS DE DIRECCIÓN'
+                                ? MapPinned
+                                : tipo === 'PROBLEMAS DE TRANSPORTE'
+                                  ? Truck
+                                  : AlertTriangle;
+                            return (
+                              <button
+                                key={tipo}
+                                type="button"
+                                onClick={() => {
+                                  const nextActive = !active;
+                                  setDetailField('incidencia', nextActive ? tipo : '');
+                                  setDetailField(
+                                    'estado_incidencia',
+                                    nextActive
+                                      ? detailVal('estado_incidencia') || 'ABIERTA'
+                                      : 'ABIERTA'
+                                  );
+                                  if (!nextActive) setDetailField('observaciones_incidencia', '');
+                                }}
+                                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-bold transition-all ${
+                                  active
+                                    ? 'border-orange-500 bg-orange-500 text-white shadow-sm'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-orange-300 hover:bg-orange-50'
+                                }`}
+                              >
+                                <Icon size={13} />
+                                {INCIDENCIA_SHORT[tipo] || tipo}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {detailVal('incidencia') && (
+                          <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-2.5 pt-1">
+                            <div>
+                              <label className="field-label">Estado incidencia</label>
+                              <select
+                                value={detailVal('estado_incidencia') || 'ABIERTA'}
+                                onChange={(e) => setDetailField('estado_incidencia', e.target.value)}
+                                className="field-input"
+                              >
+                                {ESTADOS_INCIDENCIA.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="field-label">Observaciones</label>
+                              <input
+                                type="text"
+                                value={detailVal('observaciones_incidencia')}
+                                onChange={(e) =>
+                                  setDetailField('observaciones_incidencia', e.target.value)
+                                }
+                                className="field-input"
+                                placeholder="Detalle de la incidencia..."
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {result && (
+                  <div
+                    className={`rounded-xl px-3.5 py-2.5 text-[12.5px] font-semibold ${
+                      result.success
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-red-50 text-red-600 border border-red-200'
+                    }`}
+                  >
+                    {result.success ? '✓ ' : '⚠ '}
+                    {result.message}
+                  </div>
+                )}
+              </div>
+
+              {/* ── COLUMNA DERECHA (35%): Resumen de Orden fijo ── */}
+              <aside className="bg-slate-50/85 border-t lg:border-t-0 lg:border-l border-slate-200/80 p-4 sm:p-5 space-y-4">
+                <h3 className="text-[13px] font-extrabold text-slate-900">Resumen de Orden</h3>
+
+                <div className="rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 text-[12.5px]">
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-slate-500 font-medium">SLA</span>
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold ${sla.pillBg}`}
+                    >
+                      {sla.label}
+                      {sla.date ? ` (${sla.date.slice(5).split('-').reverse().join('/')})` : ''}
+                    </span>
+                  </div>
+                  {[
+                    { l: 'Cliente', v: data.cliente },
+                    { l: 'Vendedor', v: data.vendedor },
+                    { l: 'C. Costo', v: data.ccosto || data.centro_costo },
+                    { l: 'División', v: data.division },
+                    { l: 'Tipo N.V.', v: data.tipo_nv || 'Sin clasificar' }
+                  ].map((row) => (
+                    <div
+                      key={row.l}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <span className="text-slate-500 font-medium shrink-0">{row.l}</span>
+                      <span
+                        className="font-semibold text-slate-800 text-right truncate"
+                        title={row.v || '—'}
+                      >
+                        {row.v || '—'}
+                      </span>
+                    </div>
+                  ))}
+                  {item.canal === 'ptm' && (data?.nv_orange || item.nvOrangeAsociada) && (
+                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 font-medium shrink-0">Orange</span>
+                      <OrangeAsociada numero={data?.nv_orange || item.nvOrangeAsociada} />
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {/* Control de Pausa Shipping en el sidebar derecho */}
+                {data?.estado === 'Shipping' && puedeEscribir && !isLocked && (
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 space-y-2.5">
+                    <div className="text-[10.5px] font-black uppercase tracking-[0.14em] text-violet-700">
+                      Pausa Shipping (SLA)
+                    </div>
+                    {data.shipping_subestado ? (
+                      <div className="space-y-2.5">
+                        <div className="rounded-lg border border-violet-200 bg-white px-3 py-2">
+                          <div className="text-xs font-bold text-slate-800">
+                            {SHIPPING_SUBESTADOS.find((s) => s.value === data.shipping_subestado)
+                              ?.label || data.shipping_subestado}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {data.shipping_pausa_motivo || 'Sin detalle.'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onGestionarPausa(null)}
+                          disabled={savingPause}
+                          className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {savingPause ? 'Reactivando...' : 'Reactivar para despacho'}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {SHIPPING_SUBESTADOS.map((option) => (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() =>
+                                setPauseChoice(pauseChoice === option.value ? '' : option.value)
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-[11.5px] font-bold text-left transition-all ${
+                                pauseChoice === option.value
+                                  ? 'border-violet-600 bg-violet-600 text-white'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                        {pauseChoice && (
+                          <>
+                            <textarea
+                              value={pauseReason}
+                              onChange={(e) => setPauseReason(e.target.value)}
+                              className="field-input min-h-[64px] resize-y text-xs"
+                              placeholder="Motivo obligatorio y responsable..."
+                            />
+                            <button
+                              type="button"
+                              onClick={() => onGestionarPausa(pauseChoice)}
+                              disabled={savingPause}
+                              className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                            >
+                              {savingPause ? 'Guardando...' : 'Confirmar pausa'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2.5 text-[11px] text-slate-500 leading-relaxed">
+                  {data?.shipping_subestado
+                    ? 'N.V. pausada en Shipping. Reactívala antes de avanzar a En Ruta.'
+                    : siguienteDetalle
+                      ? `Secuencia obligatoria: desde ${data?.estado} solo se permite avanzar a ${siguienteDetalle}.`
+                      : 'Estado final bloqueado. Usa reapertura o incidencia post-entrega.'}
+                </div>
+              </aside>
             </div>
           )}
         </div>
 
-        {data && ((puedeEscribir && !isLocked) || puedeEliminar) && (
-          <div className="shrink-0 bg-white border-t border-gray-200 p-4 space-y-2">
-            {puedeEscribir && !isLocked && Object.keys(dirty).length > 0 && (
-              <button
-                onClick={onGuardar}
-                disabled={saving || facturaInvalida}
-                className="w-full py-3 rounded-xl text-white text-sm font-semibold active:scale-[0.98] transition-transform disabled:opacity-60"
-                style={{ background: ACCENT }}
-              >
-                {saving ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Guardando…
-                  </span>
+        {/* ── Footer fijo (Eliminar discreto a la izquierda · Cancelar + Guardar a la derecha) ── */}
+        {data && (
+          <footer className="shrink-0 bg-white border-t border-slate-200/80 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              {puedeEliminar &&
+                (!delConfirm ? (
+                  <button
+                    type="button"
+                    onClick={() => setDelConfirm(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-bold text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <Trash2 size={14} /> Eliminar NV
+                  </button>
                 ) : (
-                  `Guardar ${Object.keys(dirty).length} cambio${Object.keys(dirty).length !== 1 ? 's' : ''}`
-                )}
-              </button>
-            )}
-            {/* Eliminar N.V. — solo administradores y personal habilitado (Angélica). */}
-            {puedeEliminar &&
-              (!delConfirm ? (
-                <button
-                  onClick={() => setDelConfirm(true)}
-                  className="w-full py-2.5 rounded-xl border-2 border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 transition-colors"
-                >
-                  Eliminar NV
-                </button>
-              ) : (
-                <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
-                  <p className="text-sm text-red-700 font-medium">
-                    ¿Estás seguro de eliminar la NV <strong>{item.nv}</strong>?
-                  </p>
-                  <p className="text-xs text-red-500">Esta acción no se puede deshacer.</p>
-                  <div className="flex gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5">
+                    <span className="text-xs font-bold text-red-700">¿Eliminar NV {item.nv}?</span>
                     <button
+                      type="button"
                       onClick={() => setDelConfirm(false)}
-                      className="flex-1 py-2 rounded-lg border border-gray-300 text-sm text-gray-600 hover:bg-gray-50"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                     >
-                      Cancelar
+                      No
                     </button>
                     <button
+                      type="button"
                       onClick={onEliminar}
                       disabled={deleting}
-                      className="flex-1 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-60"
+                      className="rounded-lg bg-red-600 hover:bg-red-700 px-2.5 py-1 text-xs font-bold text-white disabled:opacity-60"
                     >
                       {deleting ? 'Eliminando…' : 'Sí, eliminar'}
                     </button>
                   </div>
-                </div>
-              ))}
-          </div>
+                ))}
+            </div>
+
+            <div className="flex items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-[13px] font-bold text-slate-600 transition-colors"
+              >
+                Cancelar
+              </button>
+              {puedeEscribir && !isLocked && (
+                <button
+                  type="button"
+                  onClick={onGuardar}
+                  disabled={saving || facturaInvalida || dirtyCount === 0}
+                  className="inline-flex items-center gap-2 rounded-xl px-5 py-2 text-[13px] font-bold text-white shadow-sm active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
+                  style={{ background: ACCENT }}
+                >
+                  {saving ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Guardando…
+                    </>
+                  ) : (
+                    <>
+                      <Save size={15} />
+                      {dirtyCount > 0
+                        ? `Guardar cambios (${dirtyCount})`
+                        : 'Guardar cambios'}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </footer>
         )}
       </div>
     </div>,
