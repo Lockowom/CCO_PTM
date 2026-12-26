@@ -70,14 +70,29 @@ const DICTAMEN_CLS = {
 };
 
 const BODEGAS_SUGERIDAS = [
-  '21 DISPONIBLE',
   '113 DISPONIBLE',
+  '21 DISPONIBLE',
+  '21 TRANSITORIO',
+  '22 TRANSITORIO',
+  '24 DISPONIBLE',
   '8 POSTVENTA',
-  '22 PENDIENTE',
-  '5 DEV PROVEEDOR',
+  '5 TRANSITORIO',
+  '3 SHOWROOM',
+  '7 DISPONIBLE',
   '99 BAJA',
-  '3 SHOWROOM'
+  '99 TRANSITORIO'
 ];
+
+const CUSTOM_OPT = '__CUSTOM__';
+
+function normalizeCatalogItem(item) {
+  if (!item) return null;
+  const sku = String(item.c ?? item.sku ?? item.codigo ?? item[0] ?? '').trim();
+  if (!sku) return null;
+  const descripcion = String(item.d ?? item.descripcion ?? item.desc ?? item[1] ?? '').trim();
+  const um = String(item.u ?? item.um ?? item[2] ?? 'UNI').trim() || 'UNI';
+  return { sku, descripcion, um };
+}
 
 // ── Modal: Crear / Editar Traspaso o Ajuste ─────────────────────────────────
 function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose, saving }) {
@@ -85,6 +100,7 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
   const [sku, setSku] = useState(initial?.sku || '');
   const [descripcion, setDescripcion] = useState(initial?.descripcion || '');
   const [um, setUm] = useState(initial?.um || 'UNI');
+  const [skuAutoHit, setSkuAutoHit] = useState(false);
   const [lotes, setLotes] = useState(
     initial?.lotes?.length
       ? initial.lotes.map((l) => ({
@@ -94,8 +110,18 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
         }))
       : [{ cantidad: '', partida: '', serie: '' }]
   );
+
+  const bodegasList = useMemo(() => {
+    const set = new Set(BODEGAS_SUGERIDAS);
+    if (initial?.origen) set.add(initial.origen);
+    if (initial?.destino) set.add(initial.destino);
+    return [...set];
+  }, [initial?.origen, initial?.destino]);
+
   const [origen, setOrigen] = useState(initial?.origen || '113 DISPONIBLE');
+  const [origenCustom, setOrigenCustom] = useState(false);
   const [destino, setDestino] = useState(initial?.destino || '21 DISPONIBLE');
+  const [destinoCustom, setDestinoCustom] = useState(false);
   const [accion, setAccion] = useState(initial?.accion || 'SUMAR');
   const [obs, setObs] = useState(initial?.obs || '');
   const [conDestSku, setConDestSku] = useState(Boolean(initial?.destSku));
@@ -105,32 +131,63 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
   const [destSerie, setDestSerie] = useState(initial?.destSerie || '');
   const [destVenc, setDestVenc] = useState(initial?.destVenc || '');
   const [folder, setFolder] = useState(initial?.folder || '');
+  const [folderCustom, setFolderCustom] = useState(false);
   const [estado, setEstado] = useState(initial?.estado || 'PENDIENTE');
   const [asunto, setAsunto] = useState(initial?.asunto || '');
 
+  const catalogEntries = useMemo(() => {
+    const list = [];
+    const map = new Map();
+    if (Array.isArray(catalogo)) {
+      for (const raw of catalogo) {
+        const norm = normalizeCatalogItem(raw);
+        if (!norm) continue;
+        list.push(norm);
+        map.set(norm.sku.toUpperCase(), norm);
+      }
+    }
+    return { list, map };
+  }, [catalogo]);
+
+  const handleSkuChange = (val) => {
+    setSku(val);
+    const exact = catalogEntries.map.get(val.trim().toUpperCase());
+    if (exact) {
+      if (exact.descripcion) setDescripcion(exact.descripcion);
+      if (exact.um) setUm(exact.um);
+      setSkuAutoHit(true);
+    } else {
+      setSkuAutoHit(false);
+    }
+  };
+
+  const handleDestSkuChange = (val) => {
+    setDestSku(val);
+    const exact = catalogEntries.map.get(val.trim().toUpperCase());
+    if (exact && exact.descripcion) {
+      setDestDesc(exact.descripcion);
+    }
+  };
+
   const skuMatches = useMemo(() => {
     const q = sku.trim().toUpperCase();
-    if (q.length < 2 || !catalogo?.length) return [];
+    if (q.length < 2 || !catalogEntries.list.length) return [];
+    if (catalogEntries.map.has(q)) return [];
     const out = [];
-    for (const c of catalogo) {
-      const cod = String(c.sku || c.codigo || c[0] || '').toUpperCase();
-      const desc = String(c.descripcion || c.desc || c[1] || '').toUpperCase();
-      if (cod.includes(q) || desc.includes(q)) {
-        out.push({
-          sku: c.sku || c.codigo || c[0] || '',
-          descripcion: c.descripcion || c.desc || c[1] || '',
-          um: c.um || c[2] || 'UNI'
-        });
+    for (const item of catalogEntries.list) {
+      if (item.sku.toUpperCase().includes(q) || item.descripcion.toUpperCase().includes(q)) {
+        out.push(item);
         if (out.length >= 6) break;
       }
     }
     return out;
-  }, [sku, catalogo]);
+  }, [sku, catalogEntries]);
 
   const applySku = (item) => {
     setSku(item.sku);
     if (item.descripcion) setDescripcion(item.descripcion);
     if (item.um) setUm(item.um);
+    setSkuAutoHit(true);
   };
 
   const updateLote = (idx, field, value) => {
@@ -215,28 +272,35 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
         <form onSubmit={submit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 relative">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                SKU / Código *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  SKU / Código *
+                </label>
+                {skuAutoHit && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+                    <Check size={10} /> Detectado en catálogo
+                  </span>
+                )}
+              </div>
               <input
                 value={sku}
-                onChange={(e) => setSku(e.target.value)}
-                placeholder="Ej. 0SK74802810P"
+                onChange={(e) => handleSkuChange(e.target.value)}
+                placeholder="Ej. 0AD46651050S"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:bg-white focus:border-orange-400 outline-none"
                 autoFocus
               />
-              {skuMatches.length > 0 && sku.trim().toUpperCase() !== skuMatches[0].sku.toUpperCase() && (
-                <div className="mt-1 rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 max-h-40 overflow-y-auto">
+              {skuMatches.length > 0 && (
+                <div className="mt-1 rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 max-h-44 overflow-y-auto">
                   {skuMatches.map((m) => (
                     <button
                       key={m.sku}
                       type="button"
                       onClick={() => applySku(m)}
-                      className="w-full text-left px-3 py-1.5 hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
+                      className="w-full text-left px-3 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
                     >
-                      <span className="font-mono font-black text-slate-800">{m.sku}</span>
+                      <span className="font-mono font-black text-slate-800 shrink-0">{m.sku}</span>
                       <span className="text-slate-500 truncate flex-1">{m.descripcion}</span>
-                      <span className="text-[10px] font-bold text-slate-400">{m.um}</span>
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0">{m.um}</span>
                     </button>
                   ))}
                 </div>
@@ -262,7 +326,7 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
             <input
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Descripción completa del artículo"
+              placeholder="Se completa automáticamente al escribir el SKU"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 focus:bg-white focus:border-orange-400 outline-none"
             />
           </div>
@@ -322,31 +386,96 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
                   Bodega Origen
                 </label>
-                <input
-                  list="bodegas-sugeridas-list"
-                  value={origen}
-                  onChange={(e) => setOrigen(e.target.value)}
-                  placeholder="Ej. 113 DISPONIBLE"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-bold text-slate-800 focus:bg-white focus:border-orange-400 outline-none"
-                />
+                {!origenCustom ? (
+                  <select
+                    value={bodegasList.includes(origen) ? origen : CUSTOM_OPT}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPT) {
+                        setOrigenCustom(true);
+                        setOrigen('');
+                      } else {
+                        setOrigen(e.target.value);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 outline-none focus:border-orange-400"
+                  >
+                    {bodegasList.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_OPT}>+ Otra bodega (escribir)…</option>
+                  </select>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      value={origen}
+                      onChange={(e) => setOrigen(e.target.value)}
+                      placeholder="Escribir bodega origen"
+                      className="flex-1 rounded-xl border border-orange-300 bg-white px-3 py-2 text-sm font-bold text-slate-800 outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrigenCustom(false);
+                        if (!origen.trim()) setOrigen('113 DISPONIBLE');
+                      }}
+                      className="px-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-50"
+                      title="Volver a lista"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
                   Bodega Destino
                 </label>
-                <input
-                  list="bodegas-sugeridas-list"
-                  value={destino}
-                  onChange={(e) => setDestino(e.target.value)}
-                  placeholder="Ej. 21 DISPONIBLE"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-bold text-slate-800 focus:bg-white focus:border-orange-400 outline-none"
-                />
+                {!destinoCustom ? (
+                  <select
+                    value={bodegasList.includes(destino) ? destino : CUSTOM_OPT}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPT) {
+                        setDestinoCustom(true);
+                        setDestino('');
+                      } else {
+                        setDestino(e.target.value);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 outline-none focus:border-orange-400"
+                  >
+                    {bodegasList.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_OPT}>+ Otra bodega (escribir)…</option>
+                  </select>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      value={destino}
+                      onChange={(e) => setDestino(e.target.value)}
+                      placeholder="Escribir bodega destino"
+                      className="flex-1 rounded-xl border border-orange-300 bg-white px-3 py-2 text-sm font-bold text-slate-800 outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDestinoCustom(false);
+                        if (!destino.trim()) setDestino('21 DISPONIBLE');
+                      }}
+                      className="px-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-50"
+                      title="Volver a lista"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
-              <datalist id="bodegas-sugeridas-list">
-                {BODEGAS_SUGERIDAS.map((b) => (
-                  <option key={b} value={b} />
-                ))}
-              </datalist>
             </div>
           ) : (
             <div className="space-y-3">
@@ -389,14 +518,14 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3">
                   <input
                     value={destSku}
-                    onChange={(e) => setDestSku(e.target.value)}
+                    onChange={(e) => handleDestSkuChange(e.target.value)}
                     placeholder="SKU Destino"
                     className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none"
                   />
                   <input
                     value={destDesc}
                     onChange={(e) => setDestDesc(e.target.value)}
-                    placeholder="Descripción destino (opcional)"
+                    placeholder="Descripción destino (auto)"
                     className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none"
                   />
                   <input
@@ -427,18 +556,49 @@ function RegistroModal({ moduleType, initial, catalogo, folders, onSave, onClose
               <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
                 Carpeta
               </label>
-              <input
-                list="folders-sugeridos-list"
-                value={folder}
-                onChange={(e) => setFolder(e.target.value)}
-                placeholder="Ej. BD SAN FRANCISCO"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:border-orange-400 outline-none"
-              />
-              <datalist id="folders-sugeridos-list">
-                {folders.map((f) => (
-                  <option key={f} value={f} />
-                ))}
-              </datalist>
+              {!folderCustom ? (
+                <select
+                  value={folder === '' || folders.includes(folder) ? folder : CUSTOM_OPT}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPT) {
+                      setFolderCustom(true);
+                      setFolder('');
+                    } else {
+                      setFolder(e.target.value);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-400"
+                >
+                  <option value="">Sin carpeta</option>
+                  {folders.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_OPT}>+ Nueva carpeta…</option>
+                </select>
+              ) : (
+                <div className="flex gap-1">
+                  <input
+                    value={folder}
+                    onChange={(e) => setFolder(e.target.value)}
+                    placeholder="Nombre nueva carpeta"
+                    className="min-w-0 flex-1 rounded-xl border border-orange-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFolderCustom(false);
+                      setFolder('');
+                    }}
+                    className="px-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"
+                    title="Volver a lista"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
