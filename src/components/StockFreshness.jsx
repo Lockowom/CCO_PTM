@@ -164,8 +164,8 @@ const StockFreshness = ({ table, label }) => {
             <p className="text-slate-600 font-semibold max-w-xl mx-auto leading-relaxed">
               El stock se encuentra <span className="text-red-600 font-black">desactualizado</span>.
               Tiene un límite de vigencia de{' '}
-              <span className="font-black text-slate-800">24 horas</span>, con corte diario a las{' '}
-              <span className="font-black text-slate-800">{RESET_LABEL} hrs</span>.
+              <span className="font-black text-slate-800">24 horas</span> y se limpia automáticamente
+              cada día a las <span className="font-black text-slate-800">{RESET_LABEL} hrs</span>.
             </p>
 
             {canImport ? (
