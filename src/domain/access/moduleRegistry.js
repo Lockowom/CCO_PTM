@@ -69,6 +69,18 @@ export const MODULE_REGISTRY = [
     owner: 'Post-Venta'
   },
   {
+    id: 'rendiciones',
+    label: 'Rendiciones',
+    group: 'postventa',
+    description:
+      'Control de rendiciones de gastos, aprobación, exportación y APK móvil',
+    active: true,
+    mobileEnabled: true,
+    privateBeta: false,
+    sortOrder: 65,
+    owner: 'Finanzas / Post-Venta'
+  },
+  {
     id: 'routes',
     label: 'Coordinación de Rutas',
     group: 'intelligence',
@@ -108,7 +120,7 @@ export const MODULE_REGISTRY = [
     label: 'Configuración',
     group: 'system',
     description:
-      'Usuarios, roles, vistas, cleanup, tickets, monitor, workflows, eventos, API, rendiciones',
+      'Usuarios, roles, vistas, cleanup, tickets, monitor, workflows, eventos, API',
     active: true,
     mobileEnabled: false,
     privateBeta: false,

@@ -604,14 +604,14 @@ export const SCREEN_REGISTRY = [
   },
   {
     id: 'admin.rendiciones',
-    module: 'admin',
+    module: 'rendiciones',
     label: 'Rendiciones',
     routes: ['/admin/rendiciones'],
     defaultPermission: 'view_rendiciones',
     risk: 'HIGH',
     privateBeta: false,
     navigation: true,
-    mobileEnabled: false,
+    mobileEnabled: true,
     active: true
   },
   {

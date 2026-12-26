@@ -13,6 +13,7 @@ export const APP_MODULES = [
   { id: 'panel', label: 'Panel PTM', section: 'intelligence' },
   { id: 'asistente', label: 'Asistente IA', section: 'intelligence' },
   { id: 'postventa', label: 'Post-Venta (Servicio Técnico)', section: 'postventa' },
+  { id: 'rendiciones', label: 'Rendiciones', section: 'postventa' },
   { id: 'admin', label: 'Configuración', section: 'system' }
 ];
 
@@ -185,7 +186,8 @@ export const APP_ROUTES = [
   { value: '/admin/flujo-maestro', label: 'Admin - Mapa de Procesos', module: 'admin' },
   { value: '/admin/eventos', label: 'Admin - Eventos y Notificaciones', module: 'admin' },
   { value: '/admin/api', label: 'Admin - API de Operaciones', module: 'admin' },
-  { value: '/admin/rendiciones', label: 'Admin - Rendiciones', module: 'admin' }
+  // Rendiciones
+  { value: '/admin/rendiciones', label: 'Rendiciones - Panel de Rendiciones', module: 'rendiciones' }
 ];
 
 export const APP_PERMISSIONS = [
@@ -313,6 +315,15 @@ export const APP_PERMISSIONS = [
     ]
   },
   {
+    id: 'rendiciones',
+    label: 'Rendiciones',
+    permissions: [
+      { id: 'view_rendiciones', label: 'Rendiciones · Ver y exportar' },
+      { id: 'manage_rendiciones', label: 'Rendiciones · Administrar enlaces y catálogos' },
+      { id: 'use_rendiciones_app', label: 'Rendiciones · Usar APK de rendiciones' }
+    ]
+  },
+  {
     id: 'admin',
     label: 'Administración',
     permissions: [
@@ -332,9 +343,6 @@ export const APP_PERMISSIONS = [
       { id: 'manage_eventos', label: 'Eventos/Notificaciones · Editar reglas y despachar' },
       { id: 'view_api', label: 'API · Ver claves y llamadas' },
       { id: 'manage_api', label: 'API · Crear/revocar claves' },
-      { id: 'view_rendiciones', label: 'Rendiciones · Ver y exportar' },
-      { id: 'manage_rendiciones', label: 'Rendiciones · Administrar enlaces y catálogos' },
-      { id: 'use_rendiciones_app', label: 'Rendiciones · Usar APK de rendiciones' },
       { id: 'manage_cleanup', label: 'Limpieza de Datos' }
     ]
   }

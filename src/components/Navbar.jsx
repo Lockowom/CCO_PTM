@@ -353,6 +353,18 @@ const Navbar = () => {
               icon: <Users size={16} />
             }
           ]
+        },
+        {
+          id: 'rendiciones',
+          label: 'Rendiciones',
+          icon: <WalletCards size={18} />,
+          modules: [
+            {
+              label: 'Panel de Rendiciones',
+              path: '/admin/rendiciones',
+              icon: <WalletCards size={16} />
+            }
+          ]
         }
       ]
     },
@@ -389,7 +401,6 @@ const Navbar = () => {
             { label: 'Mapa de Procesos', path: '/admin/flujo-maestro', icon: <Share2 size={16} /> },
             { label: 'Eventos y Notificaciones', path: '/admin/eventos', icon: <Zap size={16} /> },
             { label: 'API de Operaciones', path: '/admin/api', icon: <KeyRound size={16} /> },
-            { label: 'Rendiciones', path: '/admin/rendiciones', icon: <WalletCards size={16} /> },
             { label: 'Limpieza', path: '/admin/cleanup', icon: <Trash2 size={16} /> }
           ]
         }

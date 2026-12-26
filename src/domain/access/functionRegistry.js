@@ -1451,7 +1451,7 @@ export const FUNCTION_REGISTRY = [
   {
     id: 'admin.rendiciones.view',
     screen: 'admin.rendiciones',
-    module: 'admin',
+    module: 'rendiciones',
     label: 'Ver rendiciones',
     risk: 'HIGH',
     scopeAware: false,
@@ -1463,7 +1463,7 @@ export const FUNCTION_REGISTRY = [
   {
     id: 'admin.rendiciones.manage',
     screen: 'admin.rendiciones',
-    module: 'admin',
+    module: 'rendiciones',
     label: 'Administrar rendiciones',
     risk: 'HIGH',
     scopeAware: false,
