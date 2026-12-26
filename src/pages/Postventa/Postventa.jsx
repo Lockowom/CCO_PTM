@@ -52,8 +52,6 @@ import {
   pvTipoCls,
   pvFolioCls,
   useTecnicos,
-  useGuardarTecnico,
-  useEliminarTecnico,
   useTickets,
   usePvAgenda,
   useCrearTicket,
@@ -69,6 +67,7 @@ import {
   usePvHistorial,
   useInformeCalidadTicket
 } from '../../services/postventaService';
+import TabTecnicos from './TabTecnicos';
 
 const fechaCL = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('es-CL') : '—');
 const fechaHoraCL = (d) => {
@@ -1931,91 +1930,6 @@ function TabDashboard() {
           </table>
         </div>
       </Panel>
-    </div>
-  );
-}
-
-// ─── Técnicos (catálogo editable) ────────────────────────────────────────────
-function TabTecnicos() {
-  const { data: tecnicos = [] } = useTecnicos();
-  const guardar = useGuardarTecnico();
-  const eliminar = useEliminarTecnico();
-  const [nuevo, setNuevo] = useState('');
-
-  const agregar = async () => {
-    if (!nuevo.trim()) return;
-    try {
-      await guardar.mutateAsync({ nombre: nuevo.trim(), orden: tecnicos.length + 1 });
-      setNuevo('');
-      toast.success('Técnico agregado');
-    } catch (e) {
-      toast.error(e.message || 'Error');
-    }
-  };
-  const toggle = async (t) => {
-    try {
-      await guardar.mutateAsync({ id: t.id, nombre: t.nombre, activo: !t.activo, orden: t.orden });
-    } catch (e) {
-      toast.error(e.message || 'Error');
-    }
-  };
-  const borrar = async (t) => {
-    if (!confirm(`¿Eliminar técnico "${t.nombre}"?`)) return;
-    try {
-      await eliminar.mutateAsync({ id: t.id });
-      toast.success('Técnico eliminado');
-    } catch (e) {
-      toast.error(e.message || 'Error');
-    }
-  };
-
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 max-w-2xl space-y-4">
-      <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
-        <Users size={18} className="text-orange-600" /> Técnicos
-      </h2>
-      <div className="flex gap-2">
-        <input
-          value={nuevo}
-          onChange={(e) => setNuevo(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && agregar()}
-          placeholder="Nombre del técnico"
-          className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
-        />
-        <button
-          onClick={agregar}
-          disabled={guardar.isPending}
-          className="px-4 py-2 rounded-xl bg-orange-600 text-white font-black text-sm hover:bg-orange-700 disabled:opacity-40 flex items-center gap-1.5"
-        >
-          <Plus size={15} /> Agregar
-        </button>
-      </div>
-      <div className="divide-y divide-slate-100">
-        {tecnicos.map((t) => (
-          <div key={t.id} className="flex items-center justify-between py-2.5">
-            <span
-              className={`font-semibold ${t.activo ? 'text-slate-700' : 'text-slate-400 line-through'}`}
-            >
-              {t.nombre}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => toggle(t)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${t.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
-              >
-                {t.activo ? 'Activo' : 'Inactivo'}
-              </button>
-              <button
-                onClick={() => borrar(t)}
-                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          </div>
-        ))}
-        {tecnicos.length === 0 && <p className="text-slate-400 text-sm py-4">Sin técnicos</p>}
-      </div>
     </div>
   );
 }

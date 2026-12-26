@@ -104,12 +104,60 @@ export function useTecnicos(soloActivos = false) {
   });
 }
 
+export function useTecnicosDetalle() {
+  return useQuery({
+    queryKey: ['pv_tecnicos', 'detalle'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('listar_pv_tecnicos_detalle');
+      if (error) throw error;
+      return data || [];
+    },
+    staleTime: 30_000,
+  });
+}
+
 export function useGuardarTecnico() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, nombre, activo = true, orden = 0 }) => {
+    mutationFn: async ({ id, nombre, activo = true, orden = 0, estado_usuario = null }) => {
       const { data, error } = await supabase.rpc('guardar_pv_tecnico', {
-        p_id: id || null, p_nombre: nombre, p_activo: activo, p_orden: orden,
+        p_id: id || null,
+        p_nombre: nombre,
+        p_activo: activo,
+        p_orden: orden,
+        p_estado_usuario: estado_usuario || null,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pv_tecnicos'] }),
+  });
+}
+
+export function useMarcarEstadoUsuarioTecnico() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ tecnicoId, estado }) => {
+      const { data, error } = await supabase.rpc('pv_tecnico_marcar_estado_usuario', {
+        p_tecnico_id: tecnicoId,
+        p_estado: estado,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pv_tecnicos'] }),
+  });
+}
+
+export function useCrearUsuarioTecnico() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ tecnicoId, email, password, rol = 'OPERADOR' }) => {
+      const { data, error } = await supabase.rpc('pv_tecnico_crear_o_vincular_usuario', {
+        p_tecnico_id: tecnicoId,
+        p_email: email,
+        p_password: password || '',
+        p_rol: rol || 'OPERADOR',
       });
       if (error) throw error;
       return data;

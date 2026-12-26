@@ -80,6 +80,7 @@ const TABLE_DATA = {
 const calls = vi.hoisted(() => ({ rpc: vi.fn() }));
 const RPC_DATA = {
   pv_dashboard: DASHBOARD,
+  listar_pv_tecnicos_detalle: TECNICOS,
   crear_pv_ticket: TICKETS[0],
   actualizar_pv_ticket: TICKETS[0],
   pv_familias_stock: [

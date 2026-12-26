@@ -12,6 +12,7 @@ import {
   CheckCheck,
   Receipt,
   ShieldCheck,
+  UserPlus,
   Wrench,
   X
 } from 'lucide-react';
@@ -42,6 +43,16 @@ function getNotifVisual(n) {
 
   if (tipo.includes('OBS_ALERT') || p.severity === 'critical' || titulo.includes('critical')) {
     return { Icon: AlertTriangle, cls: 'bg-rose-50 text-rose-600 border-rose-100', tag: 'Alerta' };
+  }
+  if (tipo.includes('USUARIO_TECNICO')) {
+    return {
+      Icon: UserPlus,
+      cls:
+        tipo === 'USUARIO_TECNICO_LISTO'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-orange-50 text-orange-600 border-orange-200',
+      tag: tipo === 'USUARIO_TECNICO_LISTO' ? 'Acceso listo' : 'Usuario Técnico'
+    };
   }
   if (tipo.includes('TRASPASO') || route.includes('/traspasos')) {
     return {
