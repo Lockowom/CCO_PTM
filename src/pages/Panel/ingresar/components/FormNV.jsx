@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -18,8 +19,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Truck,
+  X,
   Zap
 } from 'lucide-react';
+import {
+  esDiaHabilChile,
+  nombreFeriadoChile,
+  sumarDiasHabilesChile
+} from '../../../../lib/feriadosChile';
 import { useFormNVStore } from '../store/useFormNVStore';
 import { problemaEntrega } from '../requisitosEntrega';
 import FacturaClpInput from './FacturaClpInput';
@@ -43,6 +50,42 @@ import {
   ESTADOS_INCIDENCIA
 } from '../ingresarService';
 
+function todayChileIso() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+}
+
+function shiftIsoDays(iso, deltaDays) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d, 12, 0, 0);
+  dt.setDate(dt.getDate() + deltaDays);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function nextBusinessDayChileIso(fromIso) {
+  const dt = sumarDiasHabilesChile(fromIso, 1);
+  if (!dt || Number.isNaN(dt.getTime())) return fromIso;
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function formatShortEsDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d, 12, 0, 0);
+  const s = dt.toLocaleDateString('es-CL', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short'
+  });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 const TIPOS_NV_OPCIONES = [
   { value: 'N.V Mobiliario - Ortopédicos', short: 'Mobiliario - Ortopédicos' },
   { value: 'N.V Ortopedia', short: 'Ortopedia' },
@@ -55,6 +98,108 @@ const INCIDENCIA_SHORT = {
   'PROBLEMA DE ARMADO': 'Armado',
   OTRO: 'Otro'
 };
+
+/**
+ * Input de fecha mejorado para WMS:
+ * - Botones de 1 clic (Hoy, Ayer, Próx. hábil CL) para evitar tipear dd/mm/aaaa.
+ * - Vista previa del día de la semana en español + aviso automático si cae feriado/fin de semana CL.
+ * - Botón rápido de limpiar (×).
+ */
+function QuickDateField({
+  label,
+  icon: Icon = Calendar,
+  value,
+  onChange,
+  presets = [],
+  hint = '',
+  accent = 'slate',
+  checkHoliday = true
+}) {
+  const inputRef = useRef(null);
+  const feriado = checkHoliday && value ? nombreFeriadoChile(value) : null;
+  const noHabil = checkHoliday && value && !feriado && !esDiaHabilChile(value);
+  const shortLabel = value ? formatShortEsDate(value) : '';
+
+  const ringClass =
+    accent === 'orange'
+      ? 'border-orange-200/90 bg-orange-50/35 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-100'
+      : accent === 'sky'
+        ? 'border-sky-200/90 bg-sky-50/35 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-100'
+        : 'border-slate-200 bg-white focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-100';
+
+  const iconColor =
+    accent === 'orange' ? 'text-orange-500' : accent === 'sky' ? 'text-sky-600' : 'text-slate-400';
+
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
+        <label className="text-[10px] font-extrabold uppercase tracking-[0.07em] text-slate-500 flex items-center gap-1">
+          <Icon size={12} className={iconColor} />
+          <span>{label}</span>
+        </label>
+        <div className="flex items-center gap-1">
+          {presets.map((p) => {
+            const active = value && value === p.iso;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => onChange(p.iso)}
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-700'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+          {value && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              title="Limpiar fecha"
+              className="rounded-md p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={`relative flex items-center rounded-xl border px-2.5 py-1.5 transition-all ${ringClass}`}
+      >
+        <input
+          ref={inputRef}
+          type="date"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full bg-transparent text-[13px] font-bold text-slate-800 outline-none cursor-pointer"
+        />
+      </div>
+
+      <div className="mt-1 min-h-[16px] flex items-center justify-between gap-1.5 text-[10.5px]">
+        {feriado ? (
+          <span className="font-bold text-amber-700 truncate">
+            ⚠ Feriado CL: {feriado}
+          </span>
+        ) : noHabil ? (
+          <span className="font-semibold text-amber-700 truncate">
+            ⚠ {shortLabel} (fin de semana)
+          </span>
+        ) : shortLabel ? (
+          <span className="font-semibold text-slate-500 truncate">{shortLabel}</span>
+        ) : hint ? (
+          <span className="text-slate-400 truncate">{hint}</span>
+        ) : (
+          <span className="text-slate-300">Sin definir</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Formato 2 — Ingreso Rápido de N.V. + Cola de Sesión (estilo ShipStation / Linear WMS)
@@ -88,6 +233,7 @@ export default function FormNV({
     tipoNv,
     transportista,
     fechaCompromiso,
+    fechaAprobacion,
     fechaAprobacionReal,
     fechaFacturacion,
     fechaDespacho,
@@ -128,6 +274,7 @@ export default function FormNV({
   const canalMountedRef = useRef(false);
   const statusPillRef = useRef(null);
   const row2Ref = useRef(null);
+  const compromisoBoxRef = useRef(null);
   const advancedRef = useRef(null);
   const firstRowRef = useRef(null);
   const lastSessionIdRef = useRef(null);
@@ -180,6 +327,22 @@ export default function FormNV({
     recalcCompromiso();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fechaAprobacionReal, mode]);
+
+  // Animación GSAP: pulso suave cuando se recalcula la Fecha de Compromiso
+  useEffect(() => {
+    if (!compromisoBoxRef.current || !fechaCompromiso) return;
+    gsap.fromTo(
+      compromisoBoxRef.current,
+      { scale: 0.97, backgroundColor: '#ffedd5' },
+      {
+        scale: 1,
+        backgroundColor: '#fff7ed',
+        duration: 0.4,
+        ease: 'power2.out',
+        clearProps: 'transform,backgroundColor'
+      }
+    );
+  }, [fechaCompromiso]);
 
   // Animación GSAP: entrada inicial de la tarjeta
   useEffect(() => {
@@ -663,7 +826,7 @@ export default function FormNV({
                   }`}
                 >
                   <SlidersHorizontal size={13} />
-                  <span>Fechas y documentos</span>
+                  <span>Logística y documentos</span>
                   {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
               </div>
@@ -694,6 +857,80 @@ export default function FormNV({
               <p className="text-xs font-semibold text-red-600">{errors.tipoNv}</p>
             )}
 
+            {/* FECHAS CLAVE SIEMPRE VISIBLES: Aprobación Real + Compromiso (+2 d háb. CL) + Despacho */}
+            {(() => {
+              const hoyIso = todayChileIso();
+              const ayerIso = shiftIsoDays(hoyIso, -1);
+              const proxHabilIso = nextBusinessDayChileIso(hoyIso);
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                  <QuickDateField
+                    label="F. Aprobación Real"
+                    icon={Calendar}
+                    value={fechaAprobacionReal}
+                    onChange={(val) => patch({ fechaAprobacionReal: val })}
+                    accent="orange"
+                    presets={[
+                      { label: 'Hoy', iso: hoyIso },
+                      { label: 'Ayer', iso: ayerIso }
+                    ]}
+                    hint={
+                      fechaAprobacion
+                        ? `Base sistema: ${formatShortEsDate(fechaAprobacion) || fechaAprobacion}`
+                        : 'Define el inicio del SLA'
+                    }
+                  />
+
+                  {/* Compromiso automático (+2 d háb. CL) */}
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <label className="text-[10px] font-extrabold uppercase tracking-[0.07em] text-slate-500 flex items-center gap-1">
+                        <Clock size={12} className="text-orange-500" />
+                        <span>F. Compromiso</span>
+                      </label>
+                      <span className="rounded-md bg-orange-100/80 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-700">
+                        +2 d háb. CL
+                      </span>
+                    </div>
+                    <div
+                      ref={compromisoBoxRef}
+                      className="flex items-center justify-between rounded-xl border border-orange-200/80 bg-orange-50/50 px-3 py-[7px] min-h-[38px]"
+                    >
+                      <span
+                        className={`text-[13px] font-black ${
+                          fechaCompromiso ? 'text-orange-950' : 'text-slate-400 font-semibold'
+                        }`}
+                      >
+                        {fechaCompromiso || 'Se calcula automático'}
+                      </span>
+                      {fechaCompromiso && (
+                        <span className="text-[11px] font-bold text-orange-700 shrink-0 ml-2">
+                          {formatShortEsDate(fechaCompromiso)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 min-h-[16px] text-[10.5px] text-slate-400">
+                      Descuenta fines de semana y feriados CL
+                    </div>
+                  </div>
+
+                  <QuickDateField
+                    label="F. Despacho"
+                    icon={Truck}
+                    value={fechaDespacho}
+                    onChange={(val) => patch({ fechaDespacho: val })}
+                    accent="sky"
+                    presets={[
+                      { label: 'Hoy', iso: hoyIso },
+                      { label: 'Próx. hábil', iso: proxHabilIso },
+                      { label: 'Ayer', iso: ayerIso }
+                    ]}
+                    hint="Opcional · se estampa al despachar"
+                  />
+                </div>
+              );
+            })()}
+
             {/* Estado en modo actualización */}
             {mode === 'update' && (
               <div className="flex items-center gap-3 flex-wrap rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
@@ -722,13 +959,13 @@ export default function FormNV({
               </div>
             )}
 
-            {/* PANEL DESPLEGABLE: Logística, Fechas, Documentos e Incidencias */}
+            {/* PANEL DESPLEGABLE: Logística, Facturación, Documentos e Incidencias */}
             {showAdvanced && (
               <div
                 ref={advancedRef}
                 className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-4"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="field-label">Tipo Despacho</label>
                     <select
@@ -769,48 +1006,18 @@ export default function FormNV({
                     </select>
                   </div>
 
-                  <div>
-                    <label className="field-label">F. Aprobación Real</label>
-                    <input
-                      type="date"
-                      value={fechaAprobacionReal}
-                      onChange={(e) => patch({ fechaAprobacionReal: e.target.value })}
-                      className="field-input bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="field-label">
-                      F. Compromiso <span className="normal-case text-orange-600">(+2 d háb. CL)</span>
-                    </label>
-                    <input
-                      type="date"
-                      value={fechaCompromiso}
-                      readOnly
-                      className="field-input bg-slate-100 text-slate-600 cursor-not-allowed"
-                    />
-                  </div>
+                  <QuickDateField
+                    label="F. Facturación"
+                    icon={Calendar}
+                    value={fechaFacturacion}
+                    onChange={(val) => patch({ fechaFacturacion: val })}
+                    presets={[{ label: 'Hoy', iso: todayChileIso() }]}
+                    checkHoliday={false}
+                    hint="Se completa en Shipping"
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                  <div>
-                    <label className="field-label">F. Facturación</label>
-                    <input
-                      type="date"
-                      value={fechaFacturacion}
-                      onChange={(e) => patch({ fechaFacturacion: e.target.value })}
-                      className="field-input bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="field-label">F. Despacho</label>
-                    <input
-                      type="date"
-                      value={fechaDespacho}
-                      onChange={(e) => patch({ fechaDespacho: e.target.value })}
-                      className="field-input bg-white"
-                    />
-                  </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                   <div>
                     <label className="field-label">Factura</label>
                     <input
