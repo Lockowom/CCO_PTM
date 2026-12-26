@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import {
   ClipboardList,
@@ -15,7 +16,9 @@ import {
   MapPin,
   PackageSearch,
   Layers3,
-  ClipboardCheck
+  ClipboardCheck,
+  LayoutGrid,
+  Table2
 } from 'lucide-react';
 import {
   fetchCandidatos,
@@ -118,20 +121,35 @@ const AsignarModal = ({ onClose }) => {
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3"
+      className="fixed inset-0 z-[9999] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Asignar SKUs a Calidad"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col"
+        className="q-fade-up bg-white rounded-2xl border border-slate-200 shadow-[0_24px_70px_-15px_rgba(15,23,42,0.45)] w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <h3 className="font-black text-slate-900 flex items-center gap-2">
-            <UserPlus size={18} className="text-emerald-600" /> Asignar SKUs a Calidad
-          </h3>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+          <div>
+            <h3 className="font-black text-slate-900 flex items-center gap-2 text-base">
+              <UserPlus size={18} className="text-emerald-600" /> Asignar SKUs a Calidad
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Se generará un folio automático <span className="font-mono font-bold">CAL-ASG</span> al confirmar.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="p-2 rounded-lg hover:bg-slate-200/70 text-slate-500 transition-colors"
+          >
             <X size={18} />
           </button>
         </div>
@@ -139,20 +157,21 @@ const AsignarModal = ({ onClose }) => {
         <div className="p-5 overflow-y-auto space-y-4">
           {/* Buscador */}
           <div className="flex gap-2">
-            <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 focus-within:border-emerald-400">
-              <Search size={16} className="text-slate-400" />
+            <div className="flex-1 flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus-within:border-emerald-400 focus-within:bg-white">
+              <Search size={16} className="text-slate-400 shrink-0" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && buscar()}
                 placeholder="Buscar por SKU, descripción o ubicación…"
-                className="flex-1 text-sm outline-none bg-transparent"
+                className="flex-1 min-w-0 text-sm outline-none bg-transparent !ring-0 !shadow-none"
               />
             </div>
             <button
+              type="button"
               onClick={buscar}
               disabled={buscando}
-              className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black text-sm flex items-center gap-2 disabled:opacity-50"
+              className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-black text-sm flex items-center gap-2 hover:bg-slate-800 disabled:opacity-50 shrink-0"
             >
               {buscando ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}{' '}
               Buscar
@@ -161,8 +180,8 @@ const AsignarModal = ({ onClose }) => {
 
           {/* Resultados */}
           {candidatos.length > 0 && (
-            <div className="border border-slate-100 rounded-xl max-h-60 overflow-y-auto">
-              <label className="sticky top-0 z-10 flex cursor-pointer items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-black text-slate-600">
+            <div className="border border-slate-200 rounded-xl max-h-56 overflow-y-auto">
+              <label className="sticky top-0 z-10 flex cursor-pointer items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-black text-slate-600">
                 <input
                   type="checkbox"
                   checked={candidatos.every((candidate) =>
@@ -176,7 +195,7 @@ const AsignarModal = ({ onClose }) => {
               {candidatos.map((c, i) => (
                 <label
                   key={i}
-                  className="flex w-full cursor-pointer items-center gap-3 border-b border-slate-50 px-3 py-2 text-left hover:bg-emerald-50/50"
+                  className="flex w-full cursor-pointer items-center gap-3 border-b border-slate-100 last:border-0 px-3 py-2 text-left hover:bg-emerald-50/50"
                 >
                   <input
                     type="checkbox"
@@ -208,11 +227,11 @@ const AsignarModal = ({ onClose }) => {
                 Busca y agrega los SKUs que Calidad debe revisar.
               </p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {sel.map((s) => (
                   <div
                     key={s._key}
-                    className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2"
+                    className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2"
                   >
                     <span className="min-w-0">
                       <span className="font-bold text-sm text-slate-800 truncate block">
@@ -224,6 +243,7 @@ const AsignarModal = ({ onClose }) => {
                       </span>
                     </span>
                     <button
+                      type="button"
                       onClick={() => remove(s._key)}
                       className="p-1.5 rounded-lg hover:bg-rose-100 text-rose-500 shrink-0"
                     >
@@ -264,17 +284,19 @@ const AsignarModal = ({ onClose }) => {
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-100 flex justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-black text-sm hover:bg-slate-50"
+            className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-black text-sm hover:bg-slate-50"
           >
             Cancelar
           </button>
           <button
+            type="button"
             onClick={enviar}
             disabled={crear.isPending || sel.length === 0}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center gap-2 hover:bg-emerald-700 disabled:opacity-40"
+            className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center gap-2 hover:bg-emerald-700 disabled:opacity-40"
           >
             {crear.isPending ? (
               <Loader2 size={16} className="animate-spin" />
@@ -285,7 +307,8 @@ const AsignarModal = ({ onClose }) => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -316,127 +339,131 @@ const TaskCard = ({
 
   return (
     <article
-      className={`quality-mobile-card relative overflow-hidden rounded-3xl border bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[.99] ${focused ? 'ring-2 ring-emerald-400 ring-offset-2' : ''} ${assignment.estado === 'EN_PROCESO' ? 'border-blue-200' : abierta ? 'border-amber-200' : 'border-emerald-200'}`}
+      className={`q-card-premium relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm ${focused ? 'ring-2 ring-emerald-400 ring-offset-2' : ''} ${assignment.estado === 'EN_PROCESO' ? 'border-blue-200' : abierta ? 'border-amber-200' : 'border-slate-200/80'}`}
     >
-      <div className="absolute inset-x-0 top-0 h-1 bg-slate-100">
-        <div
-          className={`h-full transition-all ${assignment.estado === 'RESUELTA' ? 'bg-emerald-500' : assignment.estado === 'EN_PROCESO' ? 'bg-blue-500' : 'bg-amber-400'}`}
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span
-          className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${meta.cls}`}
-        >
-          {meta.label || assignment.estado}
-        </span>
-        <div className="flex items-center gap-1.5">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="q-folio-chip">{assignmentReference(assignment)}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
           {assignment.prioridad === 'URGENTE' && assignment.estado !== 'RESUELTA' && (
             <span className="flex items-center gap-1 rounded-md border border-rose-200 bg-rose-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-rose-700">
               <AlertTriangle size={11} /> Urgente
             </span>
           )}
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest ${meta.cls}`}
+          >
+            {meta.label || assignment.estado}
+          </span>
           {isAdmin && (
             <button
+              type="button"
               onClick={() => onEliminar(assignment)}
               title="Eliminar (admin)"
-              className="rounded-lg p-1.5 text-slate-300 hover:bg-rose-100 hover:text-rose-600"
+              className="rounded-lg p-1 text-slate-300 hover:bg-rose-100 hover:text-rose-600"
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
             </button>
           )}
         </div>
       </div>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-black tracking-wide text-slate-500">
-          {assignmentReference(assignment)}
-        </span>
-        <span className="text-[10px] font-bold text-slate-400">{progress}% del flujo</span>
-      </div>
-      <p className="text-sm font-black text-slate-800">
-        {skus.length} SKU(s) · {estancias.length} estancia(s)
+
+      <p className="text-sm font-black text-slate-900 line-clamp-1">
+        {skus[0]?.producto || skus[0]?.codigo_producto || `${skus.length} SKU(s)`}
+        {skus.length > 1 ? ` (+${skus.length - 1} más)` : ''}
       </p>
-      <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-        {skus
-          .slice(0, 3)
-          .map((sku) => sku.producto || sku.codigo_producto)
-          .join(' · ')}
-        {skus.length > 3 ? '…' : ''}
+      <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+        {skus.length} SKU(s) · {estancias.length} ubicación(es)
+        {assignment.asignado_nombre ? ` · ${assignment.asignado_nombre}` : ''}
+        {assignment.created_at
+          ? ` · ${new Date(assignment.created_at).toLocaleDateString('es-CL')}`
+          : ''}
       </p>
+
       {estancias.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           {estancias.slice(0, 4).map((ubicacion) => (
             <span
               key={ubicacion}
-              className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700"
+              className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700"
             >
               <MapPin size={10} /> {ubicacion}
             </span>
           ))}
           {estancias.length > 4 && (
-            <span className="px-1 py-1 text-[10px] font-bold text-slate-400">
+            <span className="px-1 py-0.5 text-[10px] font-bold text-slate-400">
               +{estancias.length - 4}
             </span>
           )}
         </div>
       )}
+
       {assignment.motivo && (
-        <p className="mt-2 text-xs italic text-slate-400">“{assignment.motivo}”</p>
+        <p className="mt-2 text-xs italic text-slate-500 line-clamp-2">“{assignment.motivo}”</p>
       )}
-      <p className="mt-2 text-[11px] text-slate-400">
-        {assignment.asignado_nombre ? `Por ${assignment.asignado_nombre}` : 'Inventario'} ·{' '}
-        {assignment.created_at ? new Date(assignment.created_at).toLocaleDateString('es-CL') : ''}
-      </p>
-      <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-50 p-1.5 text-center text-[9px] font-black uppercase tracking-wide">
-        <span className="rounded-lg bg-amber-100 px-1 py-1.5 text-amber-700">1 · Asignada</span>
-        <span
-          className={`rounded-lg px-1 py-1.5 ${progress >= 66 ? 'bg-blue-100 text-blue-700' : 'text-slate-300'}`}
-        >
-          2 · Revisión
-        </span>
-        <span
-          className={`rounded-lg px-1 py-1.5 ${progress === 100 ? 'bg-emerald-100 text-emerald-700' : 'text-slate-300'}`}
-        >
-          3 · Informe
-        </span>
+
+      {/* Barra de progreso delgada */}
+      <div className="mt-3">
+        <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 mb-1">
+          <span>Avance</span>
+          <span className="tabular-nums">{progress}%</span>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              progress === 100
+                ? 'bg-emerald-500'
+                : progress >= 66
+                  ? 'bg-sky-500'
+                  : 'bg-amber-400'
+            }`}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
       </div>
+
       {assignment.informe && (
         <button
+          type="button"
           onClick={() => onAbrirInforme(assignment.informe.id)}
-          className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-2 text-left text-[11px] font-bold text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100"
+          className="mt-2.5 flex w-full items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-left text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
         >
           <FileText size={12} /> Informe {assignment.informe.numero || 'vinculado'} ·{' '}
           {assignment.informe.estado || 'emitido'}
         </button>
       )}
+
       {lockActive && (
         <div
-          className={`mt-2 rounded-lg border px-2.5 py-2 text-[11px] font-bold ${lockedByOther ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
+          className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold ${lockedByOther ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
         >
-          🔒 {lockedByOther ? 'En proceso por' : 'Tarea tomada por'}{' '}
-          {assignment.locked_by_name || 'otro usuario'} desde las{' '}
+          🔒 {lockedByOther ? 'En proceso por' : 'Tomada por'}{' '}
+          {assignment.locked_by_name || 'otro usuario'} (
           {new Date(assignment.locked_at).toLocaleTimeString('es-CL', {
             hour: '2-digit',
             minute: '2-digit'
           })}
+          )
         </div>
       )}
+
       {abierta && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2">
           {canManageQuality && (
             <button
+              type="button"
               onClick={() => onGenerarInforme(assignment)}
               title={lockedByOther ? 'El sistema verificará el bloqueo antes de abrir' : ''}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black text-white ${lockedByOther ? 'bg-slate-500 hover:bg-slate-600' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black text-white transition-all ${lockedByOther ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
             >
-              <FileText size={14} /> Generar informe / dictamen <ArrowRight size={14} />
+              <FileText size={14} /> Generar informe <ArrowRight size={13} />
             </button>
           )}
           {canAssign && (
             <button
+              type="button"
               onClick={() => onAnular(assignment)}
               title="Anular"
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-black text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+              className="flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
             >
               <Ban size={14} />
             </button>
@@ -444,7 +471,7 @@ const TaskCard = ({
         </div>
       )}
       {assignment.estado === 'RESUELTA' && (
-        <p className="mt-3 flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+        <p className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1 text-[11px] font-bold text-emerald-600">
           <ClipboardCheck size={12} /> Resuelta
           {assignment.resuelto_nombre ? ` por ${assignment.resuelto_nombre}` : ''}
         </p>
@@ -587,6 +614,7 @@ const AsignacionesPanel = ({ canAssign, canManageQuality, onGenerarInforme, onAb
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState('TODAS');
   const [vista, setVista] = useState('TAREAS');
+  const [formatoTareas, setFormatoTareas] = useState('tabla');
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
   const [tareaEnFoco, setTareaEnFoco] = useState(null);
 
@@ -632,61 +660,107 @@ const AsignacionesPanel = ({ canAssign, canManageQuality, onGenerarInforme, onAb
   };
 
   return (
-    <div className="mb-6 space-y-4 anim-fade-up">
-      <section className="quality-mobile-hero overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white shadow-xl shadow-emerald-950/10">
-        <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
-              <ClipboardList size={13} /> Hito 2 · Estancia
+    <div className="mb-6 space-y-4 q-fade-up">
+      {/* Barra de control limpia (sin hero duplicado) */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-700">
+              <ClipboardList size={13} /> Tareas Asignadas
             </span>
-            <h3 className="mt-3 text-xl font-black tracking-tight sm:text-2xl">
-              Tareas, estancias e informes conectados
-            </h3>
-            <p className="mt-1 max-w-xl text-xs text-slate-300 sm:text-sm">
-              Consulta una tarea completa o parte desde un SKU para ver todas sus estancias,
-              revisiones e informes sin duplicar el flujo operativo.
-            </p>
+            <div className="flex items-center gap-1.5 text-[11px] font-bold">
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600 tabular-nums">
+                Total: <strong className="text-slate-900">{asignaciones.length}</strong>
+              </span>
+              <span className="rounded-lg bg-amber-50 border border-amber-200/70 px-2.5 py-1 text-amber-700 tabular-nums">
+                En curso: <strong>{pendientes}</strong>
+              </span>
+              <span className="rounded-lg bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 text-emerald-700 tabular-nums">
+                Resueltas: <strong>{resueltas}</strong>
+              </span>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ['Total', asignaciones.length],
-              ['En curso', pendientes],
-              ['Resueltas', resueltas]
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="min-w-20 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-center"
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Switcher unificado: Tabla / Tarjetas / Por SKU */}
+            <div className="inline-flex items-center rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setVista('TAREAS');
+                  setFormatoTareas('tabla');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all ${
+                  vista === 'TAREAS' && formatoTareas === 'tabla'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
               >
-                <strong className="block text-xl font-black tabular-nums">{value}</strong>
-                <span className="text-[9px] font-black uppercase tracking-wider text-slate-400">
-                  {label}
-                </span>
-              </div>
-            ))}
+                <Table2 size={14} /> Tabla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVista('TAREAS');
+                  setFormatoTareas('tarjetas');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all ${
+                  vista === 'TAREAS' && formatoTareas === 'tarjetas'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <LayoutGrid size={14} /> Tarjetas
+              </button>
+              <button
+                type="button"
+                onClick={() => setVista('PRODUCTOS')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all ${
+                  vista === 'PRODUCTOS'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <PackageSearch size={14} /> Por SKU
+              </button>
+            </div>
+
+            {canAssign && (
+              <button
+                type="button"
+                onClick={() => setModal(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:bg-emerald-700 transition-colors"
+              >
+                <UserPlus size={15} /> Asignar SKUs a Calidad
+              </button>
+            )}
           </div>
         </div>
-      </section>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 focus-within:border-emerald-400 focus-within:bg-white">
-            <Search size={16} className="shrink-0 text-slate-400" />
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center pt-2.5 border-t border-slate-100">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 focus-within:border-emerald-400 focus-within:bg-white transition-colors">
+            <Search size={15} className="shrink-0 text-slate-400" />
             <input
               value={busqueda}
               onChange={(event) => setBusqueda(event.target.value)}
-              placeholder="Buscar SKU, descripción, ubicación, tarea o informe…"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              placeholder="Buscar folio CAL-ASG, SKU, descripción, ubicación o informe…"
+              className="min-w-0 flex-1 bg-transparent text-xs font-medium text-slate-700 outline-none placeholder:text-slate-400"
             />
             {busqueda && (
-              <button onClick={() => setBusqueda('')} title="Limpiar búsqueda">
-                <X size={15} />
+              <button
+                type="button"
+                onClick={() => setBusqueda('')}
+                title="Limpiar búsqueda"
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={14} />
               </button>
             )}
           </label>
           <select
             value={estado}
             onChange={(event) => setEstado(event.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-600 outline-none focus:border-emerald-400"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 outline-none focus:border-emerald-400"
           >
             <option value="TODAS">Todos los estados</option>
             <option value="PENDIENTE">Pendientes</option>
@@ -694,29 +768,7 @@ const AsignacionesPanel = ({ canAssign, canManageQuality, onGenerarInforme, onAb
             <option value="RESUELTA">Resueltas</option>
             <option value="ANULADA">Anuladas</option>
           </select>
-          {canAssign && (
-            <button
-              onClick={() => setModal(true)}
-              className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-black text-white hover:bg-slate-800"
-            >
-              <UserPlus size={16} /> Asignar SKUs a Calidad
-            </button>
-          )}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-          {[
-            ['TAREAS', ClipboardList, 'Bandeja por tarea'],
-            ['PRODUCTOS', PackageSearch, 'Consulta por SKU']
-          ].map(([id, Icon, label]) => (
-            <button
-              key={id}
-              onClick={() => setVista(id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-black ${vista === id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-            >
-              <Icon size={14} /> {label}
-            </button>
-          ))}
-          <span className="self-center text-[11px] font-bold text-slate-400">
+          <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
             {vista === 'TAREAS' ? `${visibles.length} tarea(s)` : `${products.length} SKU(s)`}
           </span>
         </div>
@@ -748,8 +800,173 @@ const AsignacionesPanel = ({ canAssign, canManageQuality, onGenerarInforme, onAb
         <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm font-bold text-slate-400">
           No hay tarea que coincida con la búsqueda o el estado seleccionado.
         </p>
+      ) : formatoTareas === 'tabla' ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">Folio</th>
+                  <th className="py-3 px-3">Estado</th>
+                  <th className="py-3 px-3">SKU / Producto</th>
+                  <th className="py-3 px-3">Ubicaciones</th>
+                  <th className="py-3 px-3">Asignado / Fecha</th>
+                  <th className="py-3 px-3">Informe</th>
+                  <th className="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {visibles.map((assignment) => {
+                  const meta = ESTADOS[assignment.estado] || ESTADOS.PENDIENTE;
+                  const skus = getAssignmentSkus(assignment);
+                  const estancias = getAssignmentLocations(assignment);
+                  const abierta =
+                    assignment.estado === 'PENDIENTE' || assignment.estado === 'EN_PROCESO';
+                  const lockActive =
+                    abierta &&
+                    assignment.locked_by &&
+                    assignment.locked_at &&
+                    Date.now() - new Date(assignment.locked_at).getTime() < 15 * 60 * 1000;
+                  const lockedByOther = lockActive && assignment.locked_by !== user?.id;
+                  const focused = tareaEnFoco === assignment.id;
+
+                  return (
+                    <tr
+                      key={assignment.id}
+                      className={`q-table-row transition-colors ${focused ? 'bg-emerald-50/60' : 'hover:bg-slate-50/80'}`}
+                    >
+                      <td className="py-3 px-4 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="q-folio-chip">{assignmentReference(assignment)}</span>
+                          {assignment.prioridad === 'URGENTE' &&
+                            assignment.estado !== 'RESUELTA' && (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9px] font-black uppercase text-rose-700">
+                                <AlertTriangle size={10} /> Urgente
+                              </span>
+                            )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${meta.cls}`}
+                          >
+                            {meta.label || assignment.estado}
+                          </span>
+                          {lockActive && (
+                            <span
+                              className={`text-[10px] font-bold ${lockedByOther ? 'text-rose-600' : 'text-emerald-700'}`}
+                            >
+                              🔒 {assignment.locked_by_name || 'En uso'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-top max-w-[260px]">
+                        <p className="font-bold text-slate-900 line-clamp-1">
+                          {skus[0]?.producto || skus[0]?.codigo_producto || `${skus.length} SKU(s)`}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          {skus[0]?.codigo_producto ? `${skus[0].codigo_producto} · ` : ''}
+                          {skus.length} SKU(s)
+                        </p>
+                        {assignment.motivo && (
+                          <p className="mt-0.5 text-[11px] italic text-slate-400 line-clamp-1">
+                            “{assignment.motivo}”
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 align-top">
+                        {estancias.length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-[180px]">
+                            {estancias.slice(0, 3).map((u) => (
+                              <span
+                                key={u}
+                                className="inline-flex items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                              >
+                                <MapPin size={9} /> {u}
+                              </span>
+                            ))}
+                            {estancias.length > 3 && (
+                              <span className="text-[10px] font-bold text-slate-400">
+                                +{estancias.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 align-top whitespace-nowrap text-[11px] text-slate-600">
+                        <div className="font-semibold text-slate-700">
+                          {assignment.asignado_nombre || 'Sin asignar'}
+                        </div>
+                        <div className="text-slate-400 tabular-nums">
+                          {assignment.created_at
+                            ? new Date(assignment.created_at).toLocaleDateString('es-CL')
+                            : '—'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-top whitespace-nowrap">
+                        {assignment.informe ? (
+                          <button
+                            type="button"
+                            onClick={() => onAbrirInforme(assignment.informe.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                          >
+                            <FileText size={11} /> {assignment.informe.numero || 'Ver informe'}
+                          </button>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 align-top whitespace-nowrap text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {abierta && canManageQuality && (
+                            <button
+                              type="button"
+                              onClick={() => onGenerarInforme(assignment)}
+                              title={
+                                lockedByOther
+                                  ? 'El sistema verificará el bloqueo antes de abrir'
+                                  : 'Generar informe'
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black text-white transition-colors ${lockedByOther ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                            >
+                              <FileText size={12} /> Informe
+                            </button>
+                          )}
+                          {abierta && canAssign && (
+                            <button
+                              type="button"
+                              onClick={() => anularAsig(assignment)}
+                              title="Anular asignación"
+                              className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                            >
+                              Anular
+                            </button>
+                          )}
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => borrarAsig(assignment)}
+                              title="Eliminar (admin)"
+                              className="rounded-lg p-1.5 text-slate-300 hover:bg-rose-100 hover:text-rose-600 transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
-        <div className="anim-stagger grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="q-stagger grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {visibles.map((assignment) => (
             <TaskCard
               key={assignment.id}
