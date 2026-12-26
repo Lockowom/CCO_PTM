@@ -15,6 +15,7 @@ import MisRendiciones from './screens/MisRendiciones';
 import NuevaRendicion from './screens/NuevaRendicion';
 import DetalleRendicion from './screens/DetalleRendicion';
 import RendicionEnviada from './screens/RendicionEnviada';
+import AdminPrivado from './screens/AdminPrivado';
 import './rendicionesApp.css';
 
 // mfa: undefined = sin revisar, null = no requiere, string = factorId pendiente.
@@ -89,6 +90,8 @@ export default function RendicionesApp() {
     if (mfa === null && !context && !contextError) loadContext();
   }, [session, mfa, context, contextError, loadContext]);
 
+  const isOwner = String(session?.user?.email || '').trim().toLowerCase() === 'admin@sistema.com';
+
   let body;
   if (session === undefined || (session && mfa === undefined)) {
     body = <Splash text="Iniciando…" />;
@@ -115,6 +118,14 @@ export default function RendicionesApp() {
     );
   } else if (!context) {
     body = <Splash text="Validando acceso…" />;
+  } else if (screen.name === 'admin_privado' && isOwner) {
+    body = (
+      <AdminPrivado
+        online={online}
+        onBack={() => setScreen({ name: 'lista' })}
+        onOpenDetalle={(id) => setScreen({ name: 'detalle', id, returnTo: 'admin_privado' })}
+      />
+    );
   } else if (screen.name === 'nueva') {
     body = (
       <NuevaRendicion
@@ -136,7 +147,11 @@ export default function RendicionesApp() {
     );
   } else if (screen.name === 'detalle') {
     body = (
-      <DetalleRendicion id={screen.id} online={online} onBack={() => setScreen({ name: 'lista' })} />
+      <DetalleRendicion
+        id={screen.id}
+        online={online}
+        onBack={() => setScreen({ name: screen.returnTo || 'lista' })}
+      />
     );
   } else {
     body = (
@@ -147,6 +162,7 @@ export default function RendicionesApp() {
         onOpen={(id) => setScreen({ name: 'detalle', id })}
         onLogout={logout}
         onCheckUpdate={() => checkRendicionesOTA(setOtaStatus, { manual: true })}
+        onSecretTrigger={isOwner ? () => setScreen({ name: 'admin_privado' }) : undefined}
       />
     );
   }

@@ -1,15 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpCircle, FileText, LogOut, Plus, RefreshCw } from 'lucide-react';
 import { rendicionesApp, friendlyError } from '../rendicionesAppService';
 import { APP_VERSION, getInstalledVersion } from '../otaUpdater';
 
 const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
 
-export default function MisRendiciones({ context, online, onNew, onOpen, onLogout, onCheckUpdate }) {
+export default function MisRendiciones({
+  context,
+  online,
+  onNew,
+  onOpen,
+  onLogout,
+  onCheckUpdate,
+  onSecretTrigger
+}) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(APP_VERSION);
+  const tapRef = useRef({ count: 0, lastAt: 0 });
+
+  const handleSecretTap = () => {
+    if (!onSecretTrigger) return;
+    const now = Date.now();
+    const nextCount = now - tapRef.current.lastAt < 2500 ? tapRef.current.count + 1 : 1;
+    tapRef.current = { count: nextCount, lastAt: now };
+    if (nextCount >= 5) {
+      tapRef.current = { count: 0, lastAt: 0 };
+      onSecretTrigger();
+    }
+  };
 
   useEffect(() => {
     getInstalledVersion().then(setVersion);
@@ -36,7 +56,7 @@ export default function MisRendiciones({ context, online, onNew, onOpen, onLogou
     <>
       <header className="ra-navy-header">
         <div className="ra-navy-header-inner">
-          <div className="ra-brand-badge" aria-hidden="true">
+          <div className="ra-brand-badge" aria-hidden="true" onClick={handleSecretTap}>
             ✓
           </div>
           <div className="ra-navy-titles">
@@ -138,7 +158,7 @@ export default function MisRendiciones({ context, online, onNew, onOpen, onLogou
         )}
 
         <div className="ra-version-bar">
-          <span>CCO Rendiciones · v{version}</span>
+          <span onClick={handleSecretTap}>CCO Rendiciones · v{version}</span>
           {onCheckUpdate && (
             <button
               type="button"

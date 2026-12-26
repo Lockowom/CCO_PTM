@@ -92,6 +92,22 @@ export const rendicionesApp = {
       p_item_id: itemId,
       p_path: path
     });
+  },
+
+  adminCapacidad: () => rpc('rendicion_app_admin_capacidad'),
+
+  adminListar: (limit = 120) => rpc('rendicion_app_admin_listar', { p_limit: limit }),
+
+  async adminEliminar(id) {
+    const res = await rpc('rendicion_app_admin_eliminar', { p_id: id });
+    const paths = Array.isArray(res?.storage_paths) ? res.storage_paths.filter(Boolean) : [];
+    if (paths.length > 0) {
+      await supabase.storage
+        .from('rendicion-evidencias')
+        .remove(paths)
+        .catch(() => {});
+    }
+    return res;
   }
 };
 
