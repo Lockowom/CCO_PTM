@@ -1,72 +1,95 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Camera,
-  Copy,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  DollarSign,
   Download,
   ExternalLink,
   FileSpreadsheet,
-  Globe2,
-  Link2,
-  Plus,
+  Filter,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
-  ShieldCheck,
-  Users,
+  Trash2,
   WalletCards,
-  X,
-  Trash2
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
-import { publicUrl } from '../../lib/publicUrl';
 import { signedUrls } from '../../lib/storageUrl';
 import { downloadRendicionExcel, downloadRendicionPDF } from '../../lib/exportRendicion';
 import { cleanHumanText, hasRealLetters, TIPOS_FONDO } from '../../lib/rendicionValidation';
 import { rendicionesAdmin } from '../../services/rendicionesService';
-import RendicionesApkPanel from './RendicionesApkPanel';
 import './Rendiciones.css';
 import './RendicionesExtras.css';
 
 const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
+
+function toIsoDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getDatePresetRange(preset) {
+  const today = new Date();
+  if (preset === 'hoy') {
+    const iso = toIsoDate(today);
+    return { from: iso, to: iso };
+  }
+  if (preset === '7d') {
+    const start = new Date(today);
+    start.setDate(today.getDate() - 6);
+    return { from: toIsoDate(start), to: toIsoDate(today) };
+  }
+  if (preset === 'mes') {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    return { from: toIsoDate(start), to: toIsoDate(today) };
+  }
+  if (preset === 'mes_anterior') {
+    const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const end = new Date(today.getFullYear(), today.getMonth(), 0);
+    return { from: toIsoDate(start), to: toIsoDate(end) };
+  }
+  return { from: '', to: '' };
+}
 
 export default function Rendiciones() {
   const { user, hasPermission } = useAuth();
   const canManage =
     hasPermission('manage_rendiciones') || user?.rol === 'ADMIN' || user?.es_admin_delegado;
   const canComplete = canManage || hasPermission('complete_rendiciones');
+
   const [data, setData] = useState({
     rendiciones: [],
-    links: [],
     centros: [],
     colaboradores: [],
-    por_tecnico: [],
-    storage: {}
+    por_tecnico: []
   });
   const [loading, setLoading] = useState(true);
+
+  // Filtros del panel
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('todos');
+  const [techFilter, setTechFilter] = useState('todos');
+  const [datePreset, setDatePreset] = useState('todas');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortBy, setSortBy] = useState('recientes');
+
+  // Modal de detalle
   const [detail, setDetail] = useState(null);
   const [headerDraft, setHeaderDraft] = useState(null);
   const [savingHeader, setSavingHeader] = useState(false);
-  const [newLink, setNewLink] = useState({ nombre: '', expires: '', max: '' });
-  const [createdUrl, setCreatedUrl] = useState('');
-  const [catalog, setCatalog] = useState({
-    id: '',
-    tipo: 'centro',
-    codigo: '',
-    nombre: '',
-    rut: '',
-    direccion_area: '',
-    unidad: '',
-    tecnico: '',
-    activo: true
-  });
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [dashboard, colaboradores] = await Promise.all([
-        rendicionesAdmin.dashboard(300),
+        rendicionesAdmin.dashboard(500),
         rendicionesAdmin.colaboradoresDetalle()
       ]);
       setData({ ...dashboard, colaboradores });
@@ -76,28 +99,138 @@ export default function Rendiciones() {
       setLoading(false);
     }
   }, []);
+
   useEffect(() => {
     load();
   }, [load]);
 
+  const applyPreset = (preset) => {
+    setDatePreset(preset);
+    const { from, to } = getDatePresetRange(preset);
+    setDateFrom(from);
+    setDateTo(to);
+  };
+
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('todos');
+    setTechFilter('todos');
+    setDatePreset('todas');
+    setDateFrom('');
+    setDateTo('');
+    setSortBy('recientes');
+  };
+
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    statusFilter !== 'todos' ||
+    techFilter !== 'todos' ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo) ||
+    sortBy !== 'recientes';
+
+  const statusOptions = useMemo(() => {
+    const unique = new Set();
+    (data.rendiciones || []).forEach((r) => {
+      if (r.estado) unique.add(String(r.estado));
+    });
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [data.rendiciones]);
+
+  const technicianOptions = useMemo(() => {
+    const unique = new Set();
+    (data.rendiciones || []).forEach((r) => {
+      const name = r.solicitante_tecnico_nombre || r.responsable_nombre;
+      if (name) unique.add(String(name));
+    });
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [data.rendiciones]);
+
   const filtered = useMemo(() => {
-    const term = query.toLocaleLowerCase('es');
-    return data.rendiciones.filter(
-      (r) =>
-        !term ||
-        [
+    const term = query.trim().toLocaleLowerCase('es');
+
+    const matches = (data.rendiciones || []).filter((r) => {
+      // Filtro de texto (folio, técnico, responsable, centro, estado, tickets)
+      if (term) {
+        const ticketsText = Array.isArray(r.tickets)
+          ? r.tickets.map((tk) => `${tk.numero || ''} ${tk.cliente || ''}`).join(' ')
+          : '';
+        const fields = [
           r.folio,
+          r.folio_texto,
+          r.solicitante_tecnico_nombre,
           r.responsable_nombre,
           r.centro_costo_codigo,
           r.centro_costo_nombre,
-          r.estado
-        ].some((value) =>
+          r.estado,
+          ticketsText
+        ];
+        const hit = fields.some((value) =>
           String(value || '')
             .toLocaleLowerCase('es')
             .includes(term)
-        )
-    );
-  }, [data.rendiciones, query]);
+        );
+        if (!hit) return false;
+      }
+
+      // Filtro de estado
+      if (statusFilter === '__pendientes__') {
+        if (r.cabecera_completa) return false;
+      } else if (statusFilter === '__completas__') {
+        if (!r.cabecera_completa) return false;
+      } else if (statusFilter !== 'todos') {
+        if (String(r.estado || '') !== statusFilter) return false;
+      }
+
+      // Filtro de técnico
+      if (techFilter !== 'todos') {
+        const techName = r.solicitante_tecnico_nombre || r.responsable_nombre || '';
+        if (techName !== techFilter) return false;
+      }
+
+      // Filtro de fechas (YYYY-MM-DD)
+      const fecha = String(r.fecha_rendicion || '').slice(0, 10);
+      if (dateFrom && (!fecha || fecha < dateFrom)) return false;
+      if (dateTo && (!fecha || fecha > dateTo)) return false;
+
+      return true;
+    });
+
+    const sorted = [...matches];
+    if (sortBy === 'antiguas') {
+      sorted.sort((a, b) => String(a.fecha_rendicion || '').localeCompare(String(b.fecha_rendicion || '')));
+    } else if (sortBy === 'mayor_monto') {
+      sorted.sort((a, b) => Number(b.total || 0) - Number(a.total || 0));
+    } else if (sortBy === 'menor_monto') {
+      sorted.sort((a, b) => Number(a.total || 0) - Number(b.total || 0));
+    } else if (sortBy === 'folio') {
+      sorted.sort((a, b) => String(b.folio || '').localeCompare(String(a.folio || '')));
+    } else {
+      sorted.sort((a, b) => {
+        const diffFecha = String(b.fecha_rendicion || '').localeCompare(String(a.fecha_rendicion || ''));
+        if (diffFecha !== 0) return diffFecha;
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      });
+    }
+    return sorted;
+  }, [data.rendiciones, query, statusFilter, techFilter, dateFrom, dateTo, sortBy]);
+
+  const summary = useMemo(() => {
+    let totalMonto = 0;
+    let pendientes = 0;
+    let completas = 0;
+    for (const r of filtered) {
+      totalMonto += Number(r.total || 0);
+      if (r.cabecera_completa) completas += 1;
+      else pendientes += 1;
+    }
+    return {
+      count: filtered.length,
+      totalMonto,
+      pendientes,
+      completas
+    };
+  }, [filtered]);
 
   const openDetail = async (id) => {
     try {
@@ -177,96 +310,6 @@ export default function Rendiciones() {
     }
   };
 
-  const createLink = async (event) => {
-    event.preventDefault();
-    const name = cleanHumanText(newLink.nombre);
-    if (!hasRealLetters(name) || name.length < 3)
-      return toast.error('El nombre debe contener letras reales.');
-    try {
-      const created = await rendicionesAdmin.crearLink(
-        name,
-        newLink.expires ? new Date(newLink.expires).toISOString() : null,
-        newLink.max
-      );
-      const url = publicUrl(`/rendiciones/${created.token}`);
-      setCreatedUrl(url);
-      try {
-        await navigator.clipboard.writeText(url);
-        toast.success('Enlace creado y copiado.');
-      } catch {
-        toast.success('Enlace creado. Cópialo desde el recuadro verde.');
-      }
-      setNewLink({ nombre: '', expires: '', max: '' });
-      load();
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
-
-  const saveCatalog = async (event) => {
-    event.preventDefault();
-    if (!hasRealLetters(catalog.nombre))
-      return toast.error('El nombre debe contener letras reales.');
-    try {
-      const payload = {
-        ...catalog,
-        id: catalog.id || null,
-        codigo: cleanHumanText(catalog.codigo),
-        nombre: cleanHumanText(catalog.nombre),
-        rut: cleanHumanText(catalog.rut),
-        direccion_area: cleanHumanText(catalog.direccion_area),
-        unidad: cleanHumanText(catalog.unidad),
-        tecnico: cleanHumanText(catalog.tecnico),
-        activo: catalog.activo
-      };
-      if (catalog.tipo === 'colaborador') await rendicionesAdmin.guardarColaboradorDetalle(payload);
-      else await rendicionesAdmin.guardarCatalogo(catalog.tipo, payload);
-      toast.success('Catálogo actualizado.');
-      setCatalog({
-        id: '',
-        tipo: catalog.tipo,
-        codigo: '',
-        nombre: '',
-        rut: '',
-        direccion_area: '',
-        unidad: '',
-        tecnico: '',
-        activo: true
-      });
-      load();
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
-
-  const selectCatalogItem = (id) => {
-    const items = catalog.tipo === 'centro' ? data.centros : data.colaboradores;
-    const item = items.find((candidate) => candidate.id === id);
-    setCatalog({
-      id: item?.id || '',
-      tipo: catalog.tipo,
-      codigo: item?.codigo || '',
-      nombre: item?.nombre || '',
-      rut: item?.rut || '',
-      direccion_area: item?.direccion_area || '',
-      unidad: item?.unidad || '',
-      tecnico: item?.tecnico || '',
-      activo: item?.activo ?? true
-    });
-  };
-
-  const copyTechnicianLink = async () => {
-    const url = publicUrl('/rendiciones');
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success('Enlace público copiado. Ya puedes enviarlo a los técnicos.');
-    } catch {
-      toast.info(url, { description: 'Copia este enlace para compartirlo.' });
-    }
-  };
-
-  const usedMb = Number(data.storage?.bytes || 0) / 1024 / 1024;
-  const percent = Math.min(100, (usedMb / 1024) * 100);
   return (
     <main className="ra-page">
       <header className="ra-header">
@@ -274,246 +317,176 @@ export default function Rendiciones() {
           <WalletCards />
         </div>
         <div>
-          <span>ADMINISTRACIÓN · FINANZAS</span>
-          <h1>Rendiciones de gastos</h1>
-          <p>Enlaces públicos seguros, comprobantes privados y exportación contable.</p>
+          <span>GESTIÓN · RENDICIONES</span>
+          <h1>Panel de rendiciones</h1>
+          <p>Filtra por fechas, folio, estado o técnico, revisa comprobantes y exporta a PDF/Excel.</p>
         </div>
-        <button onClick={load} disabled={loading}>
+        <button type="button" onClick={load} disabled={loading}>
           <RefreshCw size={17} className={loading ? 'spin' : ''} /> Actualizar
         </button>
       </header>
-      {canManage && <button type="button" onClick={async () => {
-        try {
-          const resultado = await rendicionesAdmin.reintentarAvisos();
-          toast.success(`Avisos reenviados: ${resultado.enviados}. Pendientes: ${resultado.pendientes}.`);
-        } catch (error) { toast.error(error.message || 'No fue posible revisar los avisos pendientes.'); }
-      }}>Reintentar avisos pendientes a Oscar</button>}
+
       <section className="ra-metrics">
         <article>
           <WalletCards />
           <div>
-            <b>{data.rendiciones.length}</b>
-            <span>Rendiciones registradas</span>
+            <b>{summary.count}</b>
+            <span>{hasActiveFilters ? `de ${data.rendiciones.length} rendiciones` : 'Rendiciones registradas'}</span>
           </div>
         </article>
         <article>
-          <Link2 />
+          <DollarSign />
           <div>
-            <b>{data.links.filter((link) => link.activo).length}</b>
-            <span>Enlaces activos</span>
+            <b>{money(summary.totalMonto)}</b>
+            <span>Monto total filtrado</span>
           </div>
         </article>
         <article>
-          <Camera />
+          <Clock />
           <div>
-            <b>{data.storage?.archivos || 0}</b>
-            <span>Fotos privadas</span>
+            <b>{summary.pendientes}</b>
+            <span>Pendientes de completar</span>
           </div>
         </article>
         <article>
-          <ShieldCheck />
+          <CheckCircle2 />
           <div>
-            <b>{usedMb.toFixed(1)} MB</b>
-            <span>de 1.024 MB del plan Free</span>
-            <i>
-              <em style={{ width: `${percent}%` }} />
-            </i>
+            <b>{summary.completas}</b>
+            <span>Listas para exportar</span>
           </div>
         </article>
       </section>
 
-      {data.por_tecnico?.length > 0 && (
-        <section className="ra-people-dashboard">
-          <div className="ra-title">
-            <Users />
-            <div>
-              <h2>Actividad por técnico</h2>
-              <p>Quién realizó la rendición, cantidad, total y última fecha registrada.</p>
-            </div>
-          </div>
-          <div className="ra-people-grid">
-            {data.por_tecnico.map((person) => (
-              <article key={person.nombre}>
-                <span>
-                  {String(person.nombre || '?')
-                    .slice(0, 1)
-                    .toUpperCase()}
-                </span>
-                <div>
-                  <b>{person.nombre}</b>
-                  <small>
-                    {person.cantidad} rendición(es) · {money(person.total)}
-                  </small>
-                  <time>
-                    {person.ultima ? new Date(person.ultima).toLocaleString('es-CL') : 'Sin fecha'}
-                  </time>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {canManage && (
-        <>
-          <RendicionesApkPanel />
-          <section className="ra-public-access">
-            <div className="ra-public-access-icon">
-              <Globe2 />
-            </div>
-            <div>
-              <span>ACCESO PARA TÉCNICOS</span>
-              <h2>Formulario público de rendiciones</h2>
-              <p>Enlace único y permanente, sin inicio de sesión. Las fotos permanecen privadas.</p>
-              <code>{publicUrl('/rendiciones')}</code>
-            </div>
-            <div className="ra-public-actions">
-              <button type="button" onClick={copyTechnicianLink}>
-                <Copy size={17} /> Copiar enlace
-              </button>
-              <a href={publicUrl('/rendiciones')} target="_blank" rel="noreferrer">
-                <ExternalLink size={17} /> Abrir formulario
-              </a>
-            </div>
-          </section>
-
-          {false && (
-            <form className="ra-panel ra-catalog-panel" onSubmit={saveCatalog}>
-              <div className="ra-title">
-                <Users />
-                <div>
-                  <h2>Catálogos del formulario</h2>
-                  <p>Selecciona un registro desde las listas desplegables para editarlo.</p>
-                </div>
-              </div>
-              <div className="ra-fields ra-catalog-fields">
-                <label>
-                  Tipo
-                  <select
-                    value={catalog.tipo}
-                    onChange={(e) =>
-                      setCatalog({
-                        id: '',
-                        tipo: e.target.value,
-                        codigo: '',
-                        nombre: '',
-                        rut: '',
-                        direccion_area: '',
-                        unidad: '',
-                        tecnico: '',
-                        activo: true
-                      })
-                    }
-                  >
-                    <option value="centro">Centro de costo</option>
-                    <option value="colaborador">Colaborador</option>
-                  </select>
-                </label>
-                <label className="ra-record-selector">
-                  Registro
-                  <select value={catalog.id} onChange={(e) => selectCatalogItem(e.target.value)}>
-                    <option value="">+ Agregar registro nuevo</option>
-                    {(catalog.tipo === 'centro' ? data.centros : data.colaboradores).map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.codigo ? `${item.codigo} · ` : ''}
-                        {item.nombre}
-                        {item.activo ? '' : ' (inactivo)'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {catalog.tipo === 'centro' && (
-                  <label>
-                    Código
-                    <input
-                      maxLength="40"
-                      value={catalog.codigo}
-                      onChange={(e) => setCatalog({ ...catalog, codigo: e.target.value })}
-                      placeholder="Ej.: 1-09"
-                    />
-                  </label>
-                )}
-                <label>
-                  Nombre
-                  <input
-                    maxLength="120"
-                    value={catalog.nombre}
-                    onChange={(e) => setCatalog({ ...catalog, nombre: e.target.value })}
-                    placeholder="Nombre visible"
-                  />
-                </label>
-                {catalog.tipo === 'colaborador' && (
-                  <>
-                    <label>
-                      RUT
-                      <input
-                        maxLength="15"
-                        value={catalog.rut}
-                        onChange={(e) => setCatalog({ ...catalog, rut: e.target.value })}
-                        placeholder="12.345.678-9"
-                      />
-                    </label>
-                    <label>
-                      Dirección / área
-                      <input
-                        maxLength="120"
-                        value={catalog.direccion_area}
-                        onChange={(e) => setCatalog({ ...catalog, direccion_area: e.target.value })}
-                        placeholder="Operaciones"
-                      />
-                    </label>
-                    <label>
-                      Unidad
-                      <input
-                        maxLength="80"
-                        value={catalog.unidad}
-                        onChange={(e) => setCatalog({ ...catalog, unidad: e.target.value })}
-                        placeholder="PV - ST"
-                      />
-                    </label>
-                    <label>
-                      Técnico
-                      <input
-                        maxLength="120"
-                        value={catalog.tecnico}
-                        onChange={(e) => setCatalog({ ...catalog, tecnico: e.target.value })}
-                        placeholder="Nombre del técnico"
-                      />
-                    </label>
-                  </>
-                )}
-                <button>
-                  <Plus size={17} /> {catalog.id ? 'Guardar' : 'Agregar'}
-                </button>
-              </div>
-            </form>
-          )}
-        </>
-      )}
-
       <section className="ra-panel">
-        <div className="ra-toolbar">
-          <div>
-            <h2>Rendiciones recibidas</h2>
-            <p>Abre un registro para ver comprobantes y descargar sus formatos.</p>
+        <div className="ra-filters-shell">
+          <div className="ra-filters-top">
+            <div className="ra-filters-heading">
+              <Filter size={16} />
+              <div>
+                <h2>Rendiciones recibidas</h2>
+                <p>
+                  Mostrando <strong>{filtered.length}</strong> de {data.rendiciones.length} · Total:{' '}
+                  <strong>{money(summary.totalMonto)}</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="ra-date-presets" role="group" aria-label="Rangos rápidos de fecha">
+              {[
+                { id: 'todas', label: 'Todas' },
+                { id: 'hoy', label: 'Hoy' },
+                { id: '7d', label: '7 días' },
+                { id: 'mes', label: 'Este mes' },
+                { id: 'mes_anterior', label: 'Mes anterior' }
+              ].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`ra-preset-btn ${datePreset === preset.id ? 'active' : ''}`}
+                  onClick={() => applyPreset(preset.id)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {hasActiveFilters && (
+                <button type="button" className="ra-clear-btn" onClick={clearFilters}>
+                  <RotateCcw size={13} /> Limpiar
+                </button>
+              )}
+            </div>
           </div>
-          <label>
-            <Search size={17} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar folio, persona o centro…"
-            />
-          </label>
+
+          <div className="ra-filters-grid">
+            <label className="ra-filter-field ra-filter-search">
+              <span>Buscar folio, técnico o ticket</span>
+              <div className="ra-input-icon">
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ej.: REN-2026-000001, Oscar, PV-…"
+                />
+              </div>
+            </label>
+
+            <label className="ra-filter-field">
+              <span>
+                <Calendar size={12} /> Desde
+              </span>
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => {
+                  setDatePreset('custom');
+                  setDateFrom(e.target.value);
+                }}
+              />
+            </label>
+
+            <label className="ra-filter-field">
+              <span>
+                <Calendar size={12} /> Hasta
+              </span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => {
+                  setDatePreset('custom');
+                  setDateTo(e.target.value);
+                }}
+              />
+            </label>
+
+            <label className="ra-filter-field">
+              <span>Estado</span>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="todos">Todos los estados</option>
+                <option value="__pendientes__">Pendientes de completar</option>
+                <option value="__completas__">Listas para exportar</option>
+                {statusOptions.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ra-filter-field">
+              <span>Técnico</span>
+              <select value={techFilter} onChange={(e) => setTechFilter(e.target.value)}>
+                <option value="todos">Todos los técnicos</option>
+                {technicianOptions.map((tech) => (
+                  <option key={tech} value={tech}>
+                    {tech}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ra-filter-field">
+              <span>Ordenar por</span>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="recientes">Más recientes</option>
+                <option value="antiguas">Más antiguas</option>
+                <option value="mayor_monto">Mayor monto</option>
+                <option value="menor_monto">Menor monto</option>
+                <option value="folio">Folio</option>
+              </select>
+            </label>
+          </div>
         </div>
+
         <div className="ra-table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Folio</th>
                 <th>Fecha</th>
-                <th>Responsable</th>
                 <th>Realizada por</th>
+                <th>Responsable</th>
                 <th>Centro de costo</th>
                 <th>Gastos</th>
                 <th>Fotos</th>
@@ -549,12 +522,13 @@ export default function Rendiciones() {
                     )}
                   </td>
                   <td>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</td>
-                  <td>{r.responsable_nombre}</td>
                   <td>
                     <b>{r.solicitante_tecnico_nombre || 'Sin identificar'}</b>
                   </td>
+                  <td>{r.responsable_nombre || '—'}</td>
                   <td>
-                    {r.centro_costo_codigo} · {r.centro_costo_nombre}
+                    {r.centro_costo_codigo ? `${r.centro_costo_codigo} · ` : ''}
+                    {r.centro_costo_nombre || 'Pendiente'}
                   </td>
                   <td>{r.items}</td>
                   <td>{r.fotos}</td>
@@ -562,7 +536,11 @@ export default function Rendiciones() {
                     <b>{money(r.total)}</b>
                   </td>
                   <td>
-                    <span className="ra-state">{r.estado}</span>
+                    <span
+                      className={`ra-state ${r.cabecera_completa ? 'ra-state-ok' : 'ra-state-pending'}`}
+                    >
+                      {r.estado}
+                    </span>
                   </td>
                   {canManage && (
                     <td>
@@ -584,107 +562,22 @@ export default function Rendiciones() {
             </tbody>
           </table>
           {!loading && filtered.length === 0 && (
-            <div className="ra-empty">No hay rendiciones para este filtro.</div>
+            <div className="ra-empty">
+              No se encontraron rendiciones con los filtros actuales.
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="ra-clear-btn"
+                  style={{ marginLeft: 10 }}
+                  onClick={clearFilters}
+                >
+                  <RotateCcw size={13} /> Limpiar filtros
+                </button>
+              )}
+            </div>
           )}
         </div>
       </section>
-
-      {false && canManage && (
-        <details className="ra-panel ra-advanced">
-          <summary>
-            <Link2 />
-            <div>
-              <h2>Enlaces privados o temporales</h2>
-              <p>Opción avanzada para campañas con fecha de vencimiento o límite de envíos.</p>
-            </div>
-            <span>Configurar</span>
-          </summary>
-          <form className="ra-advanced-form" onSubmit={createLink}>
-            <div className="ra-fields">
-              <label>
-                Nombre del enlace
-                <input
-                  maxLength="120"
-                  value={newLink.nombre}
-                  onChange={(e) => setNewLink({ ...newLink, nombre: e.target.value })}
-                  placeholder="Ej.: Rendiciones agosto"
-                />
-              </label>
-              <label>
-                Expira (opcional)
-                <input
-                  type="datetime-local"
-                  value={newLink.expires}
-                  onChange={(e) => setNewLink({ ...newLink, expires: e.target.value })}
-                />
-              </label>
-              <label>
-                Máx. envíos
-                <input
-                  type="number"
-                  min="1"
-                  max="10000"
-                  value={newLink.max}
-                  onChange={(e) => setNewLink({ ...newLink, max: e.target.value })}
-                  placeholder="Sin límite"
-                />
-              </label>
-              <button>
-                <Plus size={17} /> Crear y copiar
-              </button>
-            </div>
-            {createdUrl && (
-              <div className="ra-created-link">
-                <span>{createdUrl}</span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(createdUrl);
-                    toast.success('Enlace copiado.');
-                  }}
-                >
-                  <Copy size={15} /> Copiar
-                </button>
-              </div>
-            )}
-          </form>
-          <div className="ra-links">
-            {data.links
-              .filter((link) => !link.es_public_default)
-              .map((link) => (
-                <article key={link.id}>
-                  <div>
-                    <b>{link.nombre}</b>
-                    <span>
-                      {link.submissions_count} envíos ·{' '}
-                      {link.expires_at
-                        ? `expira ${new Date(link.expires_at).toLocaleString('es-CL')}`
-                        : 'sin expiración'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={link.activo ? 'danger' : ''}
-                    onClick={async () => {
-                      try {
-                        await rendicionesAdmin.toggleLink(link.id, !link.activo);
-                        toast.success(link.activo ? 'Enlace desactivado.' : 'Enlace reactivado.');
-                        load();
-                      } catch (error) {
-                        toast.error(error.message);
-                      }
-                    }}
-                  >
-                    {link.activo ? 'Desactivar' : 'Reactivar'}
-                  </button>
-                </article>
-              ))}
-            {data.links.filter((link) => !link.es_public_default).length === 0 && (
-              <div className="ra-empty ra-empty-compact">No hay enlaces temporales creados.</div>
-            )}
-          </div>
-        </details>
-      )}
 
       {detail && (
         <div
@@ -710,7 +603,11 @@ export default function Rendiciones() {
                       ? 'Descargar PDF'
                       : 'Completa primero el bloque 01'
                   }
-                  onClick={() => downloadRendicionPDF(detail).catch((error) => toast.error(error.message || 'No se pudo generar el PDF.'))}
+                  onClick={() =>
+                    downloadRendicionPDF(detail).catch((error) =>
+                      toast.error(error.message || 'No se pudo generar el PDF.')
+                    )
+                  }
                 >
                   <Download size={16} /> PDF
                 </button>
@@ -721,11 +618,20 @@ export default function Rendiciones() {
                       ? 'Descargar Excel'
                       : 'Completa primero el bloque 01'
                   }
-                  onClick={() => downloadRendicionExcel(detail).catch((error) => toast.error(error.message || 'No se pudo generar el Excel.'))}
+                  onClick={() =>
+                    downloadRendicionExcel(detail).catch((error) =>
+                      toast.error(error.message || 'No se pudo generar el Excel.')
+                    )
+                  }
                 >
                   <FileSpreadsheet size={16} /> Excel
                 </button>
-                <button type="button" className="close" aria-label="Cerrar detalle de rendición" onClick={() => setDetail(null)}>
+                <button
+                  type="button"
+                  className="close"
+                  aria-label="Cerrar detalle de rendición"
+                  onClick={() => setDetail(null)}
+                >
                   <X />
                 </button>
               </div>
@@ -733,7 +639,7 @@ export default function Rendiciones() {
             {!detail.rendicion.cabecera_completa && (
               <div className="ra-completion-alert">
                 <b>Pendiente de completar</b>
-                Oscar debe guardar el bloque 01 antes de descargar el PDF o Excel.
+                Completa y guarda el bloque 01 antes de descargar el PDF o Excel.
               </div>
             )}
             {canComplete && headerDraft && (
@@ -748,7 +654,7 @@ export default function Rendiciones() {
                 <div className="ra-editor-grid">
                   <label>
                     Responsable
-                    <input value="Oscar Leiva" disabled />
+                    <input value={detail.rendicion.responsable_nombre || 'Oscar Leiva'} disabled />
                   </label>
                   <label>
                     RUT responsable *
