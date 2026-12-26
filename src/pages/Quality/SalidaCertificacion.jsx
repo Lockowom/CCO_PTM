@@ -27,7 +27,9 @@ import {
   ImagePlus,
   Building2,
   ClipboardCheck,
-  Hash
+  Hash,
+  LayoutGrid,
+  Table2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -1559,6 +1561,7 @@ const SalidaCertificacion = () => {
     }
   };
 
+  const [vista, setVista] = useState('tabla');
   const pendientes = tareas.filter(
     (t) => t.estado === 'PENDIENTE' || t.estado === 'EN_PROCESO'
   ).length;
@@ -1568,7 +1571,7 @@ const SalidaCertificacion = () => {
       const ctx = t.contexto || {};
       const coincideTexto =
         !q ||
-        [t.oc, t.proveedor, t.folio, ctx.cliente, ctx.guia, ctx.transportista].some((v) =>
+        [t.folio_tarea, t.oc, t.proveedor, t.folio, ctx.cliente, ctx.guia, ctx.transportista].some((v) =>
           String(v || '')
             .toLocaleLowerCase('es-CL')
             .includes(q)
@@ -1582,21 +1585,45 @@ const SalidaCertificacion = () => {
     return <SalidaForm tarea={selFresh} onBack={() => setSel(null)} canManage={canManage} />;
 
   return (
-    <div>
-      <div className="mb-4 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-emerald-50 p-4 shadow-sm">
+    <div className="q-fade-up">
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-teal-600">
-              Hito 3 · Salida
+              Hito 3 · Salida (CAL-SAL)
             </p>
             <h2 className="mt-0.5 text-lg font-black text-slate-900">
-              Certificación antes de despacho
+              Certificación antes de Despacho
             </h2>
             <p className="text-xs text-slate-500">
-              Busca por N.V., OC, cliente, proveedor, guía o folio.
+              Busca por folio (CAL-SAL), N.V., OC, cliente, guía o certificado.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="q-view-toggle" role="group" aria-label="Cambiar vista">
+              <button
+                type="button"
+                onClick={() => setVista('tabla')}
+                className={
+                  vista === 'tabla'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }
+              >
+                <Table2 size={14} /> Tabla
+              </button>
+              <button
+                type="button"
+                onClick={() => setVista('tarjetas')}
+                className={
+                  vista === 'tarjetas'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }
+              >
+                <LayoutGrid size={14} /> Tarjetas
+              </button>
+            </div>
             <button
               onClick={() => refetch()}
               disabled={isFetching}
@@ -1607,14 +1634,14 @@ const SalidaCertificacion = () => {
             {canManage && (
               <button
                 onClick={() => setModalManual(true)}
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 hover:bg-emerald-700"
+                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 hover:bg-emerald-700 shadow-sm active:scale-95 transition-all"
               >
                 <PencilLine size={14} /> Certificar salida (N.V. + SKU)
               </button>
             )}
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           <SalidaMetric label="Total" value={tareas.length} tone="slate" />
           <SalidaMetric label="Por certificar" value={pendientes} tone="amber" />
           <SalidaMetric label="Emitidas" value={tareas.length - pendientes} tone="emerald" />
@@ -1625,8 +1652,8 @@ const SalidaCertificacion = () => {
             <input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar N.V., OC, proveedor, cliente o folio…"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+              placeholder="Buscar folio CAL-SAL, N.V., cliente, proveedor, guía o certificado…"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-100"
             />
           </label>
           <div className="flex gap-1 overflow-x-auto pb-0.5">
@@ -1634,7 +1661,7 @@ const SalidaCertificacion = () => {
               <button
                 key={estado}
                 onClick={() => setFiltroEstado(estado)}
-                className={`whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-black tracking-wide transition ${filtroEstado === estado ? 'bg-teal-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:border-teal-200'}`}
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-black tracking-wide transition ${filtroEstado === estado ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-50 text-slate-600 border border-slate-200 hover:border-teal-200'}`}
               >
                 {estado === 'TODOS' ? 'Todos' : ESTADO_TAREA_META[estado]?.label || estado}
               </button>
@@ -1642,7 +1669,7 @@ const SalidaCertificacion = () => {
           </div>
         </div>
         {!isLoading && (
-          <p className="mt-2 text-[11px] font-bold text-slate-400">
+          <p className="mt-2 text-[11px] font-bold text-slate-400 tabular-nums">
             Mostrando {tareasFiltradas.length} de {tareas.length} certificaciones.
           </p>
         )}
@@ -1653,12 +1680,11 @@ const SalidaCertificacion = () => {
           <Loader2 className="animate-spin text-emerald-500" size={36} />
         </div>
       ) : tareas.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="flex flex-col items-center justify-center py-20 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
           <Truck size={44} className="text-slate-200 mb-4" />
           <h3 className="text-base font-bold text-slate-400">Sin certificaciones de salida</h3>
-          <p className="text-xs text-slate-300">
-            Usa “Certificar manual” (escribes la N.V. y agregas los SKUs) o “Desde despacho” para
-            elegir uno existente.
+          <p className="text-xs text-slate-400 mt-1">
+            Usa “Certificar salida (N.V. + SKU)” para iniciar una nueva certificación de despacho.
           </p>
         </div>
       ) : tareasFiltradas.length === 0 ? (
@@ -1675,8 +1701,91 @@ const SalidaCertificacion = () => {
             Limpiar filtros
           </button>
         </div>
+      ) : vista === 'tabla' ? (
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Folio Tarea</th>
+                <th className="py-3 px-3">Cliente</th>
+                <th className="py-3 px-3">N.V. / Guía</th>
+                <th className="py-3 px-3">Fecha</th>
+                <th className="py-3 px-3">Estado</th>
+                <th className="py-3 px-3">Certificado</th>
+                <th className="py-3 px-4 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {tareasFiltradas.map((t) => {
+                const meta = ESTADO_TAREA_META[t.estado] || {};
+                const ctx = t.contexto || {};
+                return (
+                  <tr
+                    key={t.id}
+                    onClick={() => setSel(t.id)}
+                    className="q-table-row cursor-pointer"
+                  >
+                    <td className="py-3 px-4">
+                      <span className="q-folio-chip">{t.folio_tarea || 'CAL-SAL'}</span>
+                    </td>
+                    <td className="py-3 px-3 font-black text-slate-900 max-w-[220px] truncate">
+                      {t.proveedor || ctx.cliente || 'Sin cliente'}
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <span className="font-mono font-bold text-teal-700">
+                        NV {t.oc || ctx.nv || '—'}
+                      </span>
+                      {ctx.guia && <span className="text-slate-400"> · G/{ctx.guia}</span>}
+                    </td>
+                    <td className="py-3 px-3 font-medium text-slate-600 tabular-nums whitespace-nowrap">
+                      {t.fecha_recepcion || '—'}
+                    </td>
+                    <td className="py-3 px-3">
+                      <span
+                        className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border whitespace-nowrap ${meta.cls}`}
+                      >
+                        {meta.label || t.estado}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      {t.folio ? (
+                        <span className="q-folio-chip q-folio-chip-emerald">{t.folio}</span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td
+                      className="py-3 px-4 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSel(t.id)}
+                          className="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-700 font-black hover:bg-teal-100"
+                        >
+                          Abrir
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => borrar(t, e)}
+                            title="Eliminar (admin)"
+                            className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-600"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="q-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {tareasFiltradas.map((t) => {
             const meta = ESTADO_TAREA_META[t.estado] || {};
             const ctx = t.contexto || {};
@@ -1687,13 +1796,10 @@ const SalidaCertificacion = () => {
                 role="button"
                 tabIndex={0}
                 onClick={() => setSel(t.id)}
-                className={`cursor-pointer text-left bg-white rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg ${pend ? 'border-amber-200 hover:border-amber-300' : 'border-slate-200 hover:border-emerald-300'}`}
+                className={`q-card-premium cursor-pointer text-left bg-white rounded-2xl border p-5 ${pend ? 'border-amber-200 hover:border-amber-300' : 'border-slate-200 hover:border-emerald-300'}`}
               >
-                <div className="flex items-center justify-between mb-3 gap-2">
-                  <span className="flex items-center gap-1.5 font-black text-slate-900 truncate">
-                    <Package size={16} className="text-slate-400 shrink-0" />
-                    {t.proveedor || ctx.cliente || 'Sin cliente'}
-                  </span>
+                <div className="flex items-center justify-between mb-2.5 gap-2">
+                  <span className="q-folio-chip">{t.folio_tarea || 'CAL-SAL'}</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
                       className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border ${meta.cls}`}
@@ -1711,14 +1817,16 @@ const SalidaCertificacion = () => {
                     )}
                   </div>
                 </div>
+                <p className="flex items-center gap-1.5 font-black text-slate-900 truncate mb-2">
+                  <Package size={15} className="text-slate-400 shrink-0" />
+                  {t.proveedor || ctx.cliente || 'Sin cliente'}
+                </p>
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border bg-teal-50 text-teal-700 border-teal-200">
                     NV {t.oc || ctx.nv || '—'}
                   </span>
                   {t.folio && (
-                    <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200 font-mono">
-                      {t.folio}
-                    </span>
+                    <span className="q-folio-chip q-folio-chip-emerald">{t.folio}</span>
                   )}
                   {(t.estado === 'CONFORME' || t.estado === 'NO_CONFORME') &&
                     (() => {

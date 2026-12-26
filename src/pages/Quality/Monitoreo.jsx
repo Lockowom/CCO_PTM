@@ -28,8 +28,12 @@ import {
   Save,
   PackageSearch,
   Truck,
-  Boxes
+  Boxes,
+  LayoutGrid,
+  Table2,
+  ClipboardList
 } from 'lucide-react';
+import './qualityPremium.css';
 import { useAuth } from '../../context/AuthContext';
 import { exportToExcel } from '../../lib/exportExcel';
 import { exportInformeDanosWord, exportInformeDanosPDF } from '../../lib/exportInformeDanos';
@@ -2340,6 +2344,10 @@ const Monitoreo = () => {
   const [danosPrefill, setDanosPrefill] = useState(null); // pre-carga del Informe de Daños desde un checklist NC
   const [asigPrefill, setAsigPrefill] = useState(null); // pre-carga del informe desde una asignación (hito 2)
   const [busquedaEstancia, setBusquedaEstancia] = useState('');
+  const [hito2SubTab, setHito2SubTab] = useState('asignaciones'); // 'asignaciones' | 'informes'
+  const [tipoInformeFiltro, setTipoInformeFiltro] = useState('TODOS'); // TODOS | MONITOREO | DANOS
+  const [estadoInformeFiltro, setEstadoInformeFiltro] = useState('TODOS');
+  const [vistaInformes, setVistaInformes] = useState('tabla'); // 'tabla' | 'tarjetas'
   const pendCount = useTareasPendientesCount();
   const asigPendCount = useAsignacionesPendientesCount();
   const salidaPendCount = useSalidaPendientesCount();
@@ -2359,9 +2367,14 @@ const Monitoreo = () => {
   );
   const informesFiltrados = useMemo(() => {
     const q = busquedaEstancia.trim().toLocaleLowerCase('es-CL');
-    if (!q) return informes;
-    return informes.filter((inf) =>
-      [
+    return informes.filter((inf) => {
+      if (tipoInformeFiltro !== 'TODOS') {
+        const tipo = inf.tipo_informe === 'DANOS' ? 'DANOS' : 'MONITOREO';
+        if (tipo !== tipoInformeFiltro) return false;
+      }
+      if (estadoInformeFiltro !== 'TODOS' && inf.estado !== estadoInformeFiltro) return false;
+      if (!q) return true;
+      return [
         inf.numero,
         inf.bodega,
         inf.analista_nombre,
@@ -2373,9 +2386,9 @@ const Monitoreo = () => {
         String(v || '')
           .toLocaleLowerCase('es-CL')
           .includes(q)
-      )
-    );
-  }, [busquedaEstancia, informes]);
+      );
+    });
+  }, [busquedaEstancia, informes, tipoInformeFiltro, estadoInformeFiltro]);
 
   // Realtime en las colas de checklist (hito 1) y asignaciones (hito 2): una
   // recepción o una asignación nueva refresca la cola y el badge de inmediato.
@@ -2451,45 +2464,78 @@ const Monitoreo = () => {
   };
 
   return (
-    <div className="h-full bg-slate-50 p-3 sm:p-6 min-h-screen">
-      {/* Header */}
-      <div className="bg-white rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm p-5 sm:p-7 mb-5 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500" />
+    <div className="h-full bg-slate-50/80 p-3 sm:p-6 min-h-screen">
+      {/* Hero Header Premium */}
+      <div className="q-fade-up bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 rounded-2xl sm:rounded-3xl border border-slate-800 shadow-xl shadow-slate-950/15 p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden text-white">
+        <div className="q-hero-bar absolute top-0 left-0 w-full h-1.5" />
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600">
-            <ClipboardCheck size={30} strokeWidth={2.4} />
+          <div className="w-13 h-13 sm:w-14 sm:h-14 bg-emerald-500/15 border border-emerald-400/30 rounded-2xl flex items-center justify-center text-emerald-300 shadow-inner">
+            <ClipboardCheck size={28} strokeWidth={2.3} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Módulo de <span className="text-emerald-600">Calidad</span>
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className="q-pulse-dot" />
+              <span className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">
+                Control de Calidad · Logística PTM
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Centro de <span className="text-emerald-400">Calidad</span>
             </h1>
-            <p className="text-slate-500 font-bold text-sm">
-              Proceso por hitos: Recepción · Estancia · Salida
+            <p className="text-slate-300 font-medium text-xs sm:text-sm">
+              Trazabilidad foliada por hitos: Recepción · Estancia · Salida
             </p>
           </div>
         </div>
-        {mode === 'list' && tab === 'hito2' && canCreate && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => {
-                setSelected(null);
-                setMode('new');
-              }}
-              className="px-5 py-3 bg-emerald-600 text-white rounded-2xl font-black flex items-center gap-2 shadow-lg shadow-emerald-600/20 hover:bg-emerald-700"
-            >
-              <Plus size={20} /> Monitoreo
-            </button>
-            <button
-              onClick={() => {
-                setSelected(null);
-                setMode('new-danos');
-              }}
-              className="px-5 py-3 bg-rose-600 text-white rounded-2xl font-black flex items-center gap-2 shadow-lg shadow-rose-600/20 hover:bg-rose-700"
-            >
-              <AlertTriangle size={20} /> Informe de Daños
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {mode === 'list' && (
+            <div className="hidden md:flex items-center gap-2 mr-1">
+              {[
+                { label: 'Ingreso', value: pendCount, hit: 'hito1' },
+                { label: 'Estancia', value: asigPendCount, hit: 'hito2' },
+                { label: 'Salida', value: salidaPendCount, hit: 'hito3' }
+              ].map((k) => (
+                <button
+                  key={k.hit}
+                  type="button"
+                  onClick={() => seleccionarHito(k.hit)}
+                  className={`px-3 py-1.5 rounded-xl border text-left transition-all ${
+                    tab === k.hit
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-white'
+                      : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
+                    {k.label}
+                  </span>
+                  <span className="text-sm font-black tabular-nums">{k.value} pend.</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === 'list' && tab === 'hito2' && canCreate && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  setSelected(null);
+                  setMode('new');
+                }}
+                className="px-4 py-2.5 bg-emerald-500 text-white rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-600/25 hover:bg-emerald-400 active:scale-95 transition-all"
+              >
+                <Plus size={18} /> Monitoreo
+              </button>
+              <button
+                onClick={() => {
+                  setSelected(null);
+                  setMode('new-danos');
+                }}
+                className="px-4 py-2.5 bg-rose-500 text-white rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-rose-600/25 hover:bg-rose-400 active:scale-95 transition-all"
+              >
+                <AlertTriangle size={17} /> Informe de Daños
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {mode === 'list' && (
@@ -2513,13 +2559,13 @@ const Monitoreo = () => {
 
       {/* Hitos del proceso de Calidad, en orden */}
       {mode === 'list' && (
-        <div className="quality-hito-nav mb-5 grid grid-cols-3 gap-2 rounded-3xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur sm:flex sm:flex-wrap">
+        <div className="quality-hito-nav q-fade-up mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-sm sm:flex sm:flex-wrap">
           {[
             {
               id: 'hito1',
               n: 1,
               label: 'Recepción',
-              sub: 'Ingreso a bodega',
+              sub: 'CAL-ING · Ingreso',
               icon: PackageSearch,
               badge: pendCount
             },
@@ -2527,7 +2573,7 @@ const Monitoreo = () => {
               id: 'hito2',
               n: 2,
               label: 'Estancia',
-              sub: 'Producto en almacenamiento',
+              sub: 'CAL-ASG · Informes',
               icon: Boxes,
               badge: asigPendCount
             },
@@ -2535,7 +2581,7 @@ const Monitoreo = () => {
               id: 'hito3',
               n: 3,
               label: 'Salida',
-              sub: 'Despacho',
+              sub: 'CAL-SAL · Despacho',
               icon: Truck,
               badge: salidaPendCount
             }
@@ -2546,10 +2592,10 @@ const Monitoreo = () => {
               <button
                 key={h.id}
                 onClick={() => seleccionarHito(h.id)}
-                className={`quality-hito-tab min-w-0 rounded-2xl border px-2 py-3 text-xs font-black transition-all sm:px-4 sm:py-2.5 sm:text-sm flex items-center justify-center gap-2 sm:gap-2.5 ${active ? 'border-emerald-600 bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-600/20' : 'border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
+                className={`quality-hito-tab min-w-0 rounded-xl border px-2 py-2.5 text-xs font-black transition-all sm:px-4 sm:py-2.5 sm:text-sm flex items-center justify-center gap-2 sm:gap-2.5 ${active ? 'border-emerald-600 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20' : 'border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
               >
                 <span
-                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] ${active ? 'bg-white/20' : 'bg-white border border-slate-200 text-slate-500'}`}
                 >
                   {h.n}
                 </span>
@@ -2557,14 +2603,14 @@ const Monitoreo = () => {
                 <span className="flex flex-col items-start leading-tight">
                   <span>{h.label}</span>
                   <span
-                    className={`hidden text-[9px] font-bold sm:block ${active ? 'text-white/70' : 'text-slate-400'}`}
+                    className={`hidden text-[10px] font-bold sm:block ${active ? 'text-white/75' : 'text-slate-400'}`}
                   >
                     {h.sub}
                   </span>
                 </span>
                 {h.badge > 0 && (
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-700'}`}
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full tabular-nums ${active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'}`}
                   >
                     {h.badge}
                   </span>
@@ -2577,11 +2623,17 @@ const Monitoreo = () => {
 
       {/* Hito 1 — Recepción (CheckList de ingreso) */}
       {mode === 'list' && tab === 'hito1' && (
-        <ChecklistIngreso onGenerarDanos={generarDanosDesdeChecklist} />
+        <div className="q-fade-up">
+          <ChecklistIngreso onGenerarDanos={generarDanosDesdeChecklist} />
+        </div>
       )}
 
       {/* Hito 3 — Salida (Certificado de Conformidad de despacho) */}
-      {mode === 'list' && tab === 'hito3' && <SalidaCertificacion />}
+      {mode === 'list' && tab === 'hito3' && (
+        <div className="q-fade-up">
+          <SalidaCertificacion />
+        </div>
+      )}
 
       {mode === 'new' && (
         <InformeBuilder
@@ -2609,137 +2661,345 @@ const Monitoreo = () => {
         />
       )}
 
-      {/* Hito 2 — Estancia: asignaciones de Inventario + informes/dictámenes */}
+      {/* Hito 2 — Estancia: sub-pestañas claras entre Asignaciones e Informes */}
       {mode === 'list' && tab === 'hito2' && (
-        <AsignacionesPanel
-          canAssign={canAssign}
-          canManageQuality={canCreate}
-          onGenerarInforme={generarInformeDesdeAsignacion}
-          onAbrirInforme={(informeId) => {
-            const informe = informes.find((item) => item.id === informeId);
-            if (informe) abrirInforme(informe);
-          }}
-        />
-      )}
-
-      {mode === 'list' && tab === 'hito2' && (
-        <>
-          <div className="mb-3 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-emerald-50 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-600">
-                  Hito 2 · Estancia
-                </p>
-                <h3 className="mt-0.5 text-base font-black text-slate-800 flex items-center gap-2">
-                  <FileSearch size={16} className="text-emerald-500" /> Informes y dictámenes
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Busca por OC, proveedor, número de informe, bodega o analista.
-                </p>
-              </div>
-              {!isLoading && (
-                <span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 border border-slate-200">
-                  {informesFiltrados.length} / {informes.length}
+        <div className="q-fade-up space-y-4">
+          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setHito2SubTab('asignaciones')}
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all ${
+                hito2SubTab === 'asignaciones'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <ClipboardList size={15} />
+              Tareas Asignadas (CAL-ASG)
+              {asigPendCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] tabular-nums ${
+                    hito2SubTab === 'asignaciones'
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {asigPendCount}
                 </span>
               )}
-            </div>
-            <label className="relative mt-3 block">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={busquedaEstancia}
-                onChange={(e) => setBusquedaEstancia(e.target.value)}
-                placeholder="Buscar OC, proveedor, informe, bodega o analista…"
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-sky-400 focus:ring-4 focus:ring-sky-100"
-              />
-            </label>
-          </div>
-          {isLoading ? (
-            <div className="flex justify-center py-20">
-              <Loader2 className="animate-spin text-emerald-500" size={36} />
-            </div>
-          ) : informes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <FileSearch size={44} className="text-slate-200 mb-4" />
-              <h3 className="text-base font-bold text-slate-400">Sin informes de monitoreo</h3>
-              <p className="text-xs text-slate-300">
-                {canCreate
-                  ? 'Crea el primero con “Monitoreo” o “Informe de Daños”, o desde una asignación de Inventario.'
-                  : 'Aún no hay informes generados.'}
-              </p>
-            </div>
-          ) : informesFiltrados.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
-              <Search size={34} className="mx-auto mb-3 text-slate-300" />
-              <h3 className="font-bold text-slate-500">No hay informes que coincidan</h3>
-              <button
-                onClick={() => setBusquedaEstancia('')}
-                className="mt-2 text-xs font-black text-sky-600 hover:text-sky-700"
+            </button>
+            <button
+              type="button"
+              onClick={() => setHito2SubTab('informes')}
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all ${
+                hito2SubTab === 'informes'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <FileSearch size={15} />
+              Informes y Dictámenes
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] tabular-nums ${
+                  hito2SubTab === 'informes'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
               >
-                Limpiar búsqueda
-              </button>
-            </div>
+                {informes.length}
+              </span>
+            </button>
+          </div>
+
+          {hito2SubTab === 'asignaciones' ? (
+            <AsignacionesPanel
+              canAssign={canAssign}
+              canManageQuality={canCreate}
+              onGenerarInforme={generarInformeDesdeAsignacion}
+              onAbrirInforme={(informeId) => {
+                const informe = informes.find((item) => item.id === informeId);
+                if (informe) abrirInforme(informe);
+              }}
+            />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {informesFiltrados.map((inf) => {
-                const esDanos = inf.tipo_informe === 'DANOS';
-                return (
-                  <div
-                    key={inf.id}
-                    className="text-left bg-white rounded-2xl border border-slate-200 p-5 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg transition-all"
-                  >
-                    <div className="flex items-center justify-between mb-3 gap-2">
-                      <button
-                        onClick={() => abrirInforme(inf)}
-                        className="font-black text-slate-900 hover:text-emerald-600 truncate"
-                      >
-                        {inf.numero}
-                      </button>
-                      <span
-                        className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border shrink-0 ${ESTADO_INFORME_CLS[inf.estado] || ''}`}
-                      >
-                        {inf.estado?.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <button onClick={() => abrirInforme(inf)} className="block w-full text-left">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span
-                          className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${TIPO_CLS[inf.tipo_informe] || TIPO_CLS.MONITOREO}`}
-                        >
-                          {esDanos ? 'Daños' : 'Monitoreo'}
-                        </span>
-                      </div>
-                      <p className="text-sm text-slate-500 font-medium">
-                        {inf.fecha} · {inf.bodega || 'Sin bodega'}
-                      </p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        {inf.analista_nombre || '—'} · {inf.total_items} ítems · {inf.periodicidad}
-                      </p>
-                    </button>
-                    {canCreate && (
-                      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100">
-                        <button
-                          onClick={() => editarInforme(inf)}
-                          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-black flex items-center justify-center gap-1.5 hover:bg-slate-50"
-                        >
-                          <Pencil size={14} /> Editar
-                        </button>
-                        <button
-                          onClick={() => borrarInforme(inf)}
-                          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-rose-600 text-xs font-black flex items-center justify-center gap-1.5 hover:bg-rose-50"
-                        >
-                          <Trash2 size={14} /> Eliminar
-                        </button>
-                      </div>
-                    )}
+            <div className="q-fade-up space-y-4">
+              {/* Barra de búsqueda, filtros y vista para Informes */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                      <FileSearch size={17} className="text-emerald-600" /> Informes y Dictámenes
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Encuentra al instante por folio, OC, proveedor, bodega o analista.
+                    </p>
                   </div>
-                );
-              })}
+                  <div className="flex items-center gap-2">
+                    {!isLoading && (
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black text-slate-600 tabular-nums">
+                        {informesFiltrados.length} de {informes.length}
+                      </span>
+                    )}
+                    <div className="q-view-toggle" role="group" aria-label="Cambiar vista">
+                      <button
+                        type="button"
+                        onClick={() => setVistaInformes('tabla')}
+                        className={
+                          vistaInformes === 'tabla'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-700'
+                        }
+                      >
+                        <Table2 size={14} /> Tabla
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVistaInformes('tarjetas')}
+                        className={
+                          vistaInformes === 'tarjetas'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-700'
+                        }
+                      >
+                        <LayoutGrid size={14} /> Tarjetas
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+                  <label className="relative flex-1 block">
+                    <Search
+                      size={16}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      value={busquedaEstancia}
+                      onChange={(e) => setBusquedaEstancia(e.target.value)}
+                      placeholder="Buscar por número de informe, OC, proveedor, bodega o analista…"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
+                    />
+                  </label>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 gap-1">
+                      {[
+                        { id: 'TODOS', label: 'Todos' },
+                        { id: 'MONITOREO', label: 'Monitoreo' },
+                        { id: 'DANOS', label: 'Daños' }
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTipoInformeFiltro(t.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                            tipoInformeFiltro === t.id
+                              ? 'bg-slate-900 text-white shadow-sm'
+                              : 'text-slate-600 hover:bg-white'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <select
+                      aria-label="Filtrar por estado"
+                      value={estadoInformeFiltro}
+                      onChange={(e) => setEstadoInformeFiltro(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-emerald-400 focus:bg-white"
+                    >
+                      <option value="TODOS">Todos los estados</option>
+                      <option value="BORRADOR">Borrador</option>
+                      <option value="ENVIADO_CALIDAD">Enviado a Calidad</option>
+                      <option value="DICTAMINADO">Dictaminado</option>
+                      <option value="CERRADO">Cerrado</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {isLoading ? (
+                <div className="flex justify-center py-20">
+                  <Loader2 className="animate-spin text-emerald-500" size={36} />
+                </div>
+              ) : informes.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
+                  <FileSearch size={44} className="text-slate-200 mb-4" />
+                  <h3 className="text-base font-bold text-slate-400">Sin informes de monitoreo</h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {canCreate
+                      ? 'Crea el primero con “Monitoreo” o “Informe de Daños”, o desde una asignación.'
+                      : 'Aún no hay informes generados.'}
+                  </p>
+                </div>
+              ) : informesFiltrados.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
+                  <Search size={34} className="mx-auto mb-3 text-slate-300" />
+                  <h3 className="font-bold text-slate-500">No hay informes que coincidan</h3>
+                  <button
+                    onClick={() => {
+                      setBusquedaEstancia('');
+                      setTipoInformeFiltro('TODOS');
+                      setEstadoInformeFiltro('TODOS');
+                    }}
+                    className="mt-2 text-xs font-black text-emerald-600 hover:text-emerald-700"
+                  >
+                    Limpiar filtros
+                  </button>
+                </div>
+              ) : vistaInformes === 'tabla' ? (
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        <th className="py-3 px-4">Folio / Número</th>
+                        <th className="py-3 px-3">Tipo</th>
+                        <th className="py-3 px-3">Fecha</th>
+                        <th className="py-3 px-3">Bodega</th>
+                        <th className="py-3 px-3">Analista</th>
+                        <th className="py-3 px-3 text-center">Ítems</th>
+                        <th className="py-3 px-3">Estado</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {informesFiltrados.map((inf) => {
+                        const esDanos = inf.tipo_informe === 'DANOS';
+                        return (
+                          <tr
+                            key={inf.id}
+                            onClick={() => abrirInforme(inf)}
+                            className="q-table-row cursor-pointer"
+                          >
+                            <td className="py-3 px-4">
+                              <span className="q-folio-chip">{inf.numero}</span>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${TIPO_CLS[inf.tipo_informe] || TIPO_CLS.MONITOREO}`}
+                              >
+                                {esDanos ? 'Daños' : 'Monitoreo'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 font-bold text-slate-700 tabular-nums whitespace-nowrap">
+                              {inf.fecha || '—'}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600 font-medium">
+                              {inf.bodega || 'Sin bodega'}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">{inf.analista_nombre || '—'}</td>
+                            <td className="py-3 px-3 text-center font-black text-slate-800 tabular-nums">
+                              {inf.total_items ?? 0}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border whitespace-nowrap ${ESTADO_INFORME_CLS[inf.estado] || ''}`}
+                              >
+                                {inf.estado?.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td
+                              className="py-3 px-4 text-right whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => abrirInforme(inf)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-black hover:bg-emerald-100"
+                                >
+                                  Abrir
+                                </button>
+                                {canCreate && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => editarInforme(inf)}
+                                      title="Editar"
+                                      className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                    >
+                                      <Pencil size={13} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => borrarInforme(inf)}
+                                      title="Eliminar"
+                                      className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="q-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {informesFiltrados.map((inf) => {
+                    const esDanos = inf.tipo_informe === 'DANOS';
+                    return (
+                      <div
+                        key={inf.id}
+                        className="q-card-premium text-left bg-white rounded-2xl border border-slate-200 p-5 hover:border-emerald-300"
+                      >
+                        <div className="flex items-center justify-between mb-3 gap-2">
+                          <button
+                            onClick={() => abrirInforme(inf)}
+                            className="q-folio-chip hover:bg-emerald-700 transition-colors"
+                          >
+                            {inf.numero}
+                          </button>
+                          <span
+                            className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border shrink-0 ${ESTADO_INFORME_CLS[inf.estado] || ''}`}
+                          >
+                            {inf.estado?.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <button onClick={() => abrirInforme(inf)} className="block w-full text-left">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span
+                              className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${TIPO_CLS[inf.tipo_informe] || TIPO_CLS.MONITOREO}`}
+                            >
+                              {esDanos ? 'Daños' : 'Monitoreo'}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-700 font-bold">
+                            {inf.fecha} · {inf.bodega || 'Sin bodega'}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {inf.analista_nombre || '—'} · {inf.total_items} ítems · {inf.periodicidad}
+                          </p>
+                        </button>
+                        {canCreate && (
+                          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100">
+                            <button
+                              onClick={() => editarInforme(inf)}
+                              className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-black flex items-center justify-center gap-1.5 hover:bg-slate-50"
+                            >
+                              <Pencil size={14} /> Editar
+                            </button>
+                            <button
+                              onClick={() => borrarInforme(inf)}
+                              className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-rose-600 text-xs font-black flex items-center justify-center gap-1.5 hover:bg-rose-50"
+                            >
+                              <Trash2 size={14} /> Eliminar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

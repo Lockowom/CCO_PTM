@@ -6,7 +6,7 @@ export const assignmentItems = (assignment) =>
   Array.isArray(assignment?.skus) ? assignment.skus : [];
 
 export const assignmentReference = (assignment) =>
-  `H2-${text(assignment?.id).slice(0, 8).toUpperCase()}`;
+  text(assignment?.folio_tarea) || `H2-${text(assignment?.id).slice(0, 8).toUpperCase()}`;
 
 export const assignmentLocations = (assignment) => [
   ...new Set(

@@ -24,7 +24,9 @@ import {
   Trash2,
   Camera,
   ImagePlus,
-  Search
+  Search,
+  LayoutGrid,
+  Table2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -1037,6 +1039,7 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
     }
   };
 
+  const [vista, setVista] = useState('tabla');
   const pendientes = tareas.filter(
     (t) => t.estado === 'PENDIENTE' || t.estado === 'EN_PROCESO'
   ).length;
@@ -1045,7 +1048,7 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
     return tareas.filter((t) => {
       const coincideTexto =
         !q ||
-        [t.oc, t.proveedor, t.folio, t.origen].some((v) =>
+        [t.folio_tarea, t.oc, t.proveedor, t.folio, t.origen].some((v) =>
           String(v || '')
             .toLocaleLowerCase('es-CL')
             .includes(q)
@@ -1067,27 +1070,53 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
     );
 
   return (
-    <div className="anim-fade-up">
-      <div className="quality-mobile-hero mb-4 rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-4 shadow-sm">
+    <div className="q-fade-up">
+      <div className="quality-mobile-hero mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-600">
-              Hito 1 · Recepción
+              Hito 1 · Recepción (CAL-ING)
             </p>
-            <h2 className="mt-0.5 text-lg font-black text-slate-900">Bandeja de checklists</h2>
+            <h2 className="mt-0.5 text-lg font-black text-slate-900">Bandeja de Checklists de Ingreso</h2>
             <p className="text-xs text-slate-500">
-              Localiza una recepción por OC, proveedor o folio.
+              Localiza cualquier tarea por folio (CAL-ING), OC, proveedor o certificado.
             </p>
           </div>
-          <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-black flex items-center gap-1.5 hover:bg-slate-50"
-          >
-            <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Actualizar
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="q-view-toggle" role="group" aria-label="Cambiar vista">
+              <button
+                type="button"
+                onClick={() => setVista('tabla')}
+                className={
+                  vista === 'tabla'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }
+              >
+                <Table2 size={14} /> Tabla
+              </button>
+              <button
+                type="button"
+                onClick={() => setVista('tarjetas')}
+                className={
+                  vista === 'tarjetas'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }
+              >
+                <LayoutGrid size={14} /> Tarjetas
+              </button>
+            </div>
+            <button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-black flex items-center gap-1.5 hover:bg-slate-50"
+            >
+              <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Actualizar
+            </button>
+          </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           <Metric label="Total" value={tareas.length} tone="slate" />
           <Metric label="Por revisar" value={pendientes} tone="amber" />
           <Metric label="Finalizadas" value={tareas.length - pendientes} tone="emerald" />
@@ -1098,8 +1127,8 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
             <input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar OC, nombre de proveedor o folio…"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+              placeholder="Buscar folio CAL-ING, OC, proveedor o certificado…"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm font-medium outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
             />
           </label>
           <div className="flex gap-1 overflow-x-auto pb-0.5">
@@ -1107,7 +1136,7 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
               <button
                 key={estado}
                 onClick={() => setFiltroEstado(estado)}
-                className={`whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-black tracking-wide transition ${filtroEstado === estado ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:border-emerald-200'}`}
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-black tracking-wide transition ${filtroEstado === estado ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-50 text-slate-600 border border-slate-200 hover:border-emerald-200'}`}
               >
                 {estado === 'TODOS' ? 'Todos' : ESTADO_TAREA_META[estado]?.label || estado}
               </button>
@@ -1115,8 +1144,8 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
           </div>
         </div>
         {!isLoading && (
-          <p className="mt-2 text-[11px] font-bold text-slate-400">
-            Mostrando {tareasFiltradas.length} de {tareas.length} recepciones.
+          <p className="mt-2 text-[11px] font-bold text-slate-400 tabular-nums">
+            Mostrando {tareasFiltradas.length} de {tareas.length} tareas de recepción.
           </p>
         )}
       </div>
@@ -1126,10 +1155,10 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
           <Loader2 className="animate-spin text-emerald-500" size={36} />
         </div>
       ) : tareas.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="flex flex-col items-center justify-center py-20 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
           <ClipboardList size={44} className="text-slate-200 mb-4" />
           <h3 className="text-base font-bold text-slate-400">Sin tareas de checklist</h3>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-slate-400 mt-1">
             Las tareas se generan solas al registrar una recepción. Usa “Actualizar” si acabas de
             registrar una.
           </p>
@@ -1148,8 +1177,101 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
             Limpiar filtros
           </button>
         </div>
+      ) : vista === 'tabla' ? (
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Folio Tarea</th>
+                <th className="py-3 px-3">Proveedor</th>
+                <th className="py-3 px-3">Origen / OC</th>
+                <th className="py-3 px-3">Fecha</th>
+                <th className="py-3 px-3">Bultos</th>
+                <th className="py-3 px-3">Estado</th>
+                <th className="py-3 px-3">Certificado</th>
+                <th className="py-3 px-4 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {tareasFiltradas.map((t) => {
+                const meta = ESTADO_TAREA_META[t.estado] || {};
+                const om = ORIGEN_META[t.origen] || {};
+                return (
+                  <tr
+                    key={t.id}
+                    onClick={() => setSel(t)}
+                    className="q-table-row cursor-pointer"
+                  >
+                    <td className="py-3 px-4">
+                      <span className="q-folio-chip">{t.folio_tarea || 'CAL-ING'}</span>
+                    </td>
+                    <td className="py-3 px-3 font-black text-slate-900 max-w-[220px] truncate">
+                      {t.proveedor || 'Sin proveedor'}
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${om.cls}`}
+                        >
+                          {om.label || t.origen}
+                        </span>
+                        <span className="font-mono font-bold text-slate-600">
+                          {t.oc || '—'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 font-medium text-slate-600 tabular-nums whitespace-nowrap">
+                      {t.fecha_recepcion || '—'}
+                    </td>
+                    <td className="py-3 px-3 text-slate-600 tabular-nums whitespace-nowrap">
+                      {t.bultos != null ? `${t.bultos} bultos` : '—'}
+                    </td>
+                    <td className="py-3 px-3">
+                      <span
+                        className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border whitespace-nowrap ${meta.cls}`}
+                      >
+                        {meta.label || t.estado}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      {t.folio ? (
+                        <span className="q-folio-chip q-folio-chip-emerald">{t.folio}</span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td
+                      className="py-3 px-4 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSel(t)}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-black hover:bg-emerald-100"
+                        >
+                          Abrir
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => borrar(t, e)}
+                            title="Eliminar (admin)"
+                            className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-600"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div className="anim-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="q-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {tareasFiltradas.map((t) => {
             const meta = ESTADO_TAREA_META[t.estado] || {};
             const om = ORIGEN_META[t.origen] || {};
@@ -1160,13 +1282,10 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
                 role="button"
                 tabIndex={0}
                 onClick={() => setSel(t)}
-                className={`quality-mobile-card cursor-pointer text-left bg-white rounded-3xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[.99] ${pend ? 'border-amber-200 hover:border-amber-300' : 'border-slate-200 hover:border-emerald-300'}`}
+                className={`quality-mobile-card q-card-premium cursor-pointer text-left bg-white rounded-2xl border p-5 active:scale-[.99] ${pend ? 'border-amber-200 hover:border-amber-300' : 'border-slate-200 hover:border-emerald-300'}`}
               >
-                <div className="flex items-center justify-between mb-3 gap-2">
-                  <span className="flex items-center gap-1.5 font-black text-slate-900 truncate">
-                    <Package size={16} className="text-slate-400 shrink-0" />
-                    {t.proveedor || 'Sin proveedor'}
-                  </span>
+                <div className="flex items-center justify-between mb-2.5 gap-2">
+                  <span className="q-folio-chip">{t.folio_tarea || 'CAL-ING'}</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
                       className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border ${meta.cls}`}
@@ -1184,16 +1303,18 @@ const ChecklistIngreso = ({ onGenerarDanos }) => {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 mb-2">
+                <p className="flex items-center gap-1.5 font-black text-slate-900 truncate mb-2">
+                  <Package size={15} className="text-slate-400 shrink-0" />
+                  {t.proveedor || 'Sin proveedor'}
+                </p>
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span
                     className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${om.cls}`}
                   >
                     {om.label || t.origen}
                   </span>
                   {t.folio && (
-                    <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200 font-mono">
-                      {t.folio}
-                    </span>
+                    <span className="q-folio-chip q-folio-chip-emerald">{t.folio}</span>
                   )}
                 </div>
                 <p className="text-sm text-slate-500 font-medium">

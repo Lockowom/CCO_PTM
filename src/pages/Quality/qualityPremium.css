@@ -1,0 +1,151 @@
+/* Estilos y animaciones premium compartidos para el módulo de Calidad (CCO PTM) */
+
+@keyframes qFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes qPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.q-fade-up {
+  animation: qFadeUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.q-stagger > * {
+  animation: qFadeUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.q-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.q-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.q-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.q-stagger > *:nth-child(4) { animation-delay: 95ms; }
+.q-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.q-stagger > *:nth-child(6) { animation-delay: 145ms; }
+.q-stagger > *:nth-child(7) { animation-delay: 170ms; }
+.q-stagger > *:nth-child(8) { animation-delay: 195ms; }
+
+.q-hero-bar {
+  background: linear-gradient(90deg, #059669, #14b8a6, #0ea5e9, #059669);
+  background-size: 200% 100%;
+  animation: qShimmer 6s linear infinite;
+}
+
+.q-hero-bar-sky {
+  background: linear-gradient(90deg, #0284c7, #10b981, #6366f1, #0284c7);
+  background-size: 200% 100%;
+  animation: qShimmer 6s linear infinite;
+}
+
+.q-card-premium {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s ease;
+}
+
+.q-card-premium:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.18);
+}
+
+.q-table-row {
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.q-table-row:hover {
+  background-color: rgba(236, 253, 245, 0.65);
+}
+
+.q-folio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.q-folio-chip-emerald {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.q-folio-chip-sky {
+  background: #f0f9ff;
+  color: #075985;
+  border: 1px solid #bae6fd;
+}
+
+.q-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #10b981;
+  display: inline-block;
+  animation: qPulseRing 2s ease-out infinite;
+}
+
+.q-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  gap: 2px;
+}
+
+.q-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 800;
+  transition: all 0.18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-fade-up,
+  .q-stagger > *,
+  .q-hero-bar,
+  .q-hero-bar-sky,
+  .q-pulse-dot {
+    animation: none !important;
+  }
+  .q-card-premium:hover {
+    transform: none;
+  }
+}
