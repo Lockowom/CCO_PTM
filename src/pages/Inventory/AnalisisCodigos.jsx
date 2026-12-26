@@ -84,13 +84,23 @@ const filaExport = (r) => ({
   Anomalía: r.anomalia || ''
 });
 
+const TAB_ITEMS = [
+  { id: 'resumen', label: 'Resumen', icon: BarChart3 },
+  { id: 'antiguos', label: 'Antiguos', icon: Layers },
+  { id: 'antiguos_disp', label: 'Antiguos c/ Disp.', icon: AlertTriangle },
+  { id: 'no_activos_stock', label: 'No Activos c/ Stock', icon: FileWarning },
+  { id: 'duplicados', label: 'Duplicados', icon: Copy },
+  { id: 'anomalias', label: 'Anomalías', icon: Search },
+  { id: 'detalle', label: 'Detalle completo', icon: Database }
+];
+
 export default function AnalisisCodigos() {
   const { user, hasPermission } = useAuth();
   const isAdmin = user?.rol === 'ADMIN' || user?.es_admin_delegado;
   const canCargar =
     isAdmin || hasPermission('manage_data_import') || hasPermission('manage_inventory');
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState(searchParams.get('tab') || 'resumen');
   useEffect(() => {
     const t = searchParams.get('tab');
@@ -98,27 +108,55 @@ export default function AnalisisCodigos() {
     else if (!t && tab !== 'resumen') setTab('resumen');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+  const irTab = (id) => {
+    setTab(id);
+    setSearchParams(id === 'resumen' ? {} : { tab: id }, { replace: true });
+  };
   const puedeTab = (id) => puedeVerTab(hasPermission, '/inventory/analisis', id);
+  const visibleTabs = TAB_ITEMS.filter((t) => puedeTab(t.id));
   const activeTab =
     TABS.includes(tab) && puedeTab(tab) ? tab : TABS.find((t) => puedeTab(t)) || 'resumen';
 
   return (
     <div className="min-h-screen bg-slate-50 p-3 sm:p-6 space-y-4 sm:space-y-6 text-slate-700">
-      <div className="relative overflow-hidden bg-white rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm px-5 sm:px-7 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-white rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm px-5 sm:px-7 py-4 sm:py-5 space-y-4">
         <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500" />
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-orange-50 border border-orange-100 rounded-2xl flex items-center justify-center text-orange-600 shrink-0">
-            <BarChart3 size={22} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Análisis de <span className="text-orange-600">Códigos</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Actualización a nomenclatura P/S · antiguos con stock · duplicados · anomalías
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-orange-50 border border-orange-100 rounded-2xl flex items-center justify-center text-orange-600 shrink-0">
+              <BarChart3 size={22} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Análisis de <span className="text-orange-600">Códigos</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500">
+                Actualización a nomenclatura P/S · antiguos con stock · duplicados · anomalías
+              </p>
+            </div>
           </div>
         </div>
+        {visibleTabs.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-2 border-t border-slate-100">
+            {visibleTabs.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => irTab(id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+                    active
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Icon size={14} /> {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {activeTab === 'resumen' && <TabResumen canCargar={canCargar} />}

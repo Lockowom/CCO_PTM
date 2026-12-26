@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   RotateCcw,
@@ -19,7 +19,8 @@ import {
   Copy,
   Camera,
   Mail,
-  Send
+  Send,
+  Scan
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
@@ -104,6 +105,7 @@ export default function ConteoCiclico() {
   };
   // Pestaña activa clampada a las permitidas (por si entran por URL directa a un
   // tab sin permiso): si no puede la pedida, cae a la primera que sí pueda.
+  const visibleTabs = TABS.filter((t) => puedeTab(t.id));
   const activeTab =
     TABS.some((t) => t.id === tab) && puedeTab(tab)
       ? tab
@@ -112,34 +114,65 @@ export default function ConteoCiclico() {
   return (
     <div className="min-h-screen bg-slate-50 p-3 sm:p-6 space-y-4 sm:space-y-6 text-slate-700">
       {/* Header */}
-      <div className="relative overflow-hidden bg-white rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm px-5 sm:px-7 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-white rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm px-5 sm:px-7 py-4 sm:py-5 space-y-4">
         <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500" />
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-orange-50 border border-orange-100 rounded-2xl flex items-center justify-center text-orange-600 shrink-0">
-            <RotateCcw size={22} />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-orange-50 border border-orange-100 rounded-2xl flex items-center justify-center text-orange-600 shrink-0">
+              <RotateCcw size={22} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Conteo <span className="text-orange-600">Cíclico</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500">
+                Conteos físicos, conciliación y ajuste para el ERP · reusa el stock de CCO
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Conteo <span className="text-orange-600">Cíclico</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Conteos físicos, conciliación y ajuste para el ERP · reusa el stock de CCO
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/mobile/pda"
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-black text-slate-700 transition-colors"
+            >
+              <Scan size={15} className="text-orange-600" /> PDA Operativa
+            </Link>
+            <select
+              value={sesionId}
+              onChange={(e) => setSesionId(e.target.value)}
+              className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-white"
+            >
+              <option value="">Todas las sesiones</option>
+              {sesiones.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nombre}
+                  {s.estado !== 'abierta' ? ' (cerrada)' : ''}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-        <select
-          value={sesionId}
-          onChange={(e) => setSesionId(e.target.value)}
-          className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-white"
-        >
-          <option value="">Todas las sesiones</option>
-          {sesiones.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.nombre}
-              {s.estado !== 'abierta' ? ' (cerrada)' : ''}
-            </option>
-          ))}
-        </select>
+        {visibleTabs.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-2 border-t border-slate-100">
+            {visibleTabs.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => irTab(id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+                    active
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Icon size={14} /> {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {activeTab === 'contar' && (
