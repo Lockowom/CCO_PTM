@@ -10,7 +10,7 @@ let listenersBound = false;
 let statusHandler = null;
 let lastCheckAt = 0;
 
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.3';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4';
 
 const versionParts = (value) =>
   String(value || '')

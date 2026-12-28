@@ -1,0 +1,24 @@
+{
+  "name": "Rendiciones CCO — PTM",
+  "short_name": "Rendiciones",
+  "description": "Aplicación de Rendiciones de Gastos CCO PTM (compatible con iPhone y Android)",
+  "start_url": "/app-rendiciones",
+  "scope": "/app-rendiciones",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c1d38",
+  "theme_color": "#f36b10",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

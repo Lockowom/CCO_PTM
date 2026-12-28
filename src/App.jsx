@@ -33,6 +33,7 @@ const VerificarCertificado = React.lazy(() => import('./pages/VerificarCertifica
 const SolicitudPublica = React.lazy(() => import('./pages/Postventa/SolicitudPublica')); // Formulario público de servicio (sin login)
 const ConsultaNV = React.lazy(() => import('./pages/Public/ConsultaNV')); // Consulta pública de N.V. (sin login)
 const RendicionPublica = React.lazy(() => import('./pages/Public/RendicionPublica'));
+const RendicionesIosWeb = React.lazy(() => import('./apps/rendiciones/RendicionesIosWeb'));
 import VersionGuard from './lib/versionGuard'; // fuerza re-login al detectar nueva versión desplegada
 import { initGoogleAnalytics, trackPageView } from './lib/googleAnalytics';
 import { Logger } from './lib/logger';
@@ -120,7 +121,8 @@ function inferRouteArea(pathname = '') {
     pathname.startsWith('/consulta') ||
     pathname.startsWith('/verificar') ||
     pathname.startsWith('/soporte') ||
-    pathname.startsWith('/rendiciones')
+    pathname.startsWith('/rendiciones') ||
+    pathname.startsWith('/app-rendiciones')
   ) {
     return 'public';
   }
@@ -526,6 +528,14 @@ function AppContent() {
                 <PublicShell>
                   <RendicionPublica />
                 </PublicShell>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/app-rendiciones/*"
+            element={
+              <ErrorBoundary>
+                <RendicionesIosWeb />
               </ErrorBoundary>
             }
           />
