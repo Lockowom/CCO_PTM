@@ -119,7 +119,7 @@ function SeguimientoTicket({ folioInicial, onVolverSolicitud }) {
   const consultar = useCallback(async (codigo) => {
     const q = String(codigo ?? '').trim();
     if (!q) {
-      setErr('Ingresa el número de folio de tu ticket (ej. TKT-2026-931).');
+      setErr('Ingresa el número de folio de tu ticket (ej. TKT-2026-001).');
       return;
     }
     setBuscando(true);
@@ -185,7 +185,7 @@ function SeguimientoTicket({ folioInicial, onVolverSolicitud }) {
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Ingresa el número de folio que recibiste al registrar tu solicitud (ej.{' '}
-            <span className="font-mono font-bold text-slate-700">TKT-2026-931</span>).
+            <span className="font-mono font-bold text-slate-700">TKT-2026-001</span>).
           </p>
         </div>
 
@@ -198,7 +198,7 @@ function SeguimientoTicket({ folioInicial, onVolverSolicitud }) {
             <input
               value={folioInput}
               onChange={(e) => setFolioInput(e.target.value.toUpperCase())}
-              placeholder="Ej. TKT-2026-931"
+              placeholder="Ej. TKT-2026-001"
               maxLength={40}
               className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono font-bold text-slate-900 bg-slate-50/70 focus:bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none transition"
             />

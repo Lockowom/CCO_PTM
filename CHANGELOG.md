@@ -4,6 +4,12 @@ Registro oficial de mejoras funcionales, arquitectura, base de datos y lanzamien
 
 ---
 
+## CCO `v1.55.191` — 2026-12-28
+- **Post-Venta · Correlativo de Tickets (`20261228160000_fix_postventa_tickets_correlativo.sql`, `SolicitudPublica.jsx`)**:
+  - Renumeración atómica de todos los tickets existentes a secuencia continua `TKT-2026-001` .. `TKT-2026-008` (sincronizada con `CAL-2026-001` .. `CAL-2026-008` y con las referencias en Calidad sin enlaces rotos).
+  - Blindaje de `siguiente_pv_numero()` y trigger `trg_pv_ticket_correlativo_guard` para asegurar correlativos limpios hacia adelante (próximo ticket: `TKT-2026-009`).
+- **OTA Android**: publicada `v1.55.191` (`versionCode 128`) en GitHub Releases + Supabase BETA.
+
 ## CCO `v1.55.190` — 2026-12-26
 - **Marca PTM + CCO (`CcoBrandLockup.jsx`, `Navbar.jsx`, `SidebarBrand.jsx`)**: nuevo encabezado limpio con el logo oficial `ptm health care`, separador vertical fino, tipografía **CCO** con animación **GSAP** (entrada letra por letra + efecto elástico en ola al interactuar) y subtítulo *Control Operacional*. Eliminadas las etiquetas `SYSTEM`, `WMS` y `Operativo` / `En línea`.
 - **OTA Android**: publicada `v1.55.190` (`versionCode 127`) en GitHub Releases + Supabase BETA.
