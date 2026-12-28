@@ -538,11 +538,10 @@ export default function RendicionPublica() {
                   {fieldError(`items.${index}.numero_documento`)}
                 </label>
                 <label className="rp-photo-input">
-                  <span>Escáner de comprobante</span>
+                  <span>Comprobante (foto o galería)</span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-                    capture="environment"
+                    accept="image/*"
                     multiple
                     onChange={(e) => {
                       addPhotos(index, e.target.files);
@@ -550,10 +549,10 @@ export default function RendicionPublica() {
                     }}
                   />
                   <b>
-                    <Camera size={18} /> Escanear con cámara
+                    <Camera size={18} /> Adjuntar o tomar foto
                   </b>
                   <small>
-                    {item.photos.length}/3 · Captura trasera, recorte y optimización automática
+                    {item.photos.length}/3 · Cámara o galería, optimización automática
                   </small>
                 </label>
                 {item.photos.length > 0 && (

@@ -87,6 +87,7 @@ const Carteles = React.lazy(() => import('./pages/Inventory/Carteles'));
 const Insumos = React.lazy(() => import('./pages/Inventory/Insumos'));
 const BloqueDetalle = React.lazy(() => import('./pages/Inventory/BloqueDetalle'));
 const Postventa = React.lazy(() => import('./pages/Postventa/Postventa'));
+const TicketsIosWeb = React.lazy(() => import('./pages/Postventa/TicketsIosWeb'));
 
 // Admin Modules
 const AdminHome = React.lazy(() => import('./pages/Admin/AdminHome'));
@@ -122,7 +123,8 @@ function inferRouteArea(pathname = '') {
     pathname.startsWith('/verificar') ||
     pathname.startsWith('/soporte') ||
     pathname.startsWith('/rendiciones') ||
-    pathname.startsWith('/app-rendiciones')
+    pathname.startsWith('/app-rendiciones') ||
+    pathname.startsWith('/app-tickets')
   ) {
     return 'public';
   }
@@ -536,6 +538,14 @@ function AppContent() {
             element={
               <ErrorBoundary>
                 <RendicionesIosWeb />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/app-tickets/*"
+            element={
+              <ErrorBoundary>
+                <TicketsIosWeb />
               </ErrorBoundary>
             }
           />

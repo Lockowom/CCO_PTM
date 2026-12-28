@@ -538,8 +538,13 @@ export default function Rendiciones() {
                   <td>
                     <span
                       className={`ra-state ${r.cabecera_completa ? 'ra-state-ok' : 'ra-state-pending'}`}
+                      style={
+                        r.estado === 'Abierta'
+                          ? { background: '#ffedd5', color: '#c2410c', fontWeight: 800 }
+                          : undefined
+                      }
                     >
-                      {r.estado}
+                      {r.estado === 'Abierta' ? 'En curso · Abierta' : r.estado}
                     </span>
                   </td>
                   {canManage && (

@@ -3,7 +3,7 @@
     "name": "Arquitectura funcional CCO",
     "schemaVersion": 2,
     "generator": "scripts/generate_architecture_catalog.mjs",
-    "sourceVersion": "1.55.190",
+    "sourceVersion": "1.55.192",
     "fingerprint": "3880d19bea77",
     "totals": {
       "module": 11,

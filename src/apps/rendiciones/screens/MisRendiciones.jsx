@@ -125,35 +125,63 @@ export default function MisRendiciones({
 
         {!error && items && items.length > 0 && (
           <ul className="ra-list">
-            {items.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="ra-list-item" onClick={() => onOpen(r.id)}>
-                  <div className="ra-list-top">
-                    <strong>{r.folio_texto}</strong>
-                    <span
-                      className={`ra-badge ${r.cabecera_completa ? 'ra-badge-ok' : 'ra-badge-pending'}`}
-                    >
-                      {r.estado}
-                    </span>
-                  </div>
-                  <div className="ra-list-mid">
-                    <span>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</span>
-                    <strong>{money(r.total)}</strong>
-                  </div>
-                  <div className="ra-list-meta">
-                    <span>{r.items} gasto(s)</span>
-                    <span>·</span>
-                    <span>{r.fotos} foto(s)</span>
-                    {r.ticket_numero && (
-                      <>
-                        <span>·</span>
-                        <span style={{ color: '#3730a3', fontWeight: 700 }}>{r.ticket_numero}</span>
-                      </>
+            {items.map((r) => {
+              const abierta = r.estado === 'Abierta';
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className="ra-list-item"
+                    style={
+                      abierta
+                        ? { borderColor: '#f36b10', background: '#fffaf5' }
+                        : undefined
+                    }
+                    onClick={() => onOpen(r.id)}
+                  >
+                    <div className="ra-list-top">
+                      <strong>{r.folio_texto}</strong>
+                      <span
+                        className={`ra-badge ${
+                          abierta
+                            ? 'ra-badge-pending'
+                            : r.cabecera_completa
+                              ? 'ra-badge-ok'
+                              : 'ra-badge-pending'
+                        }`}
+                        style={
+                          abierta
+                            ? { background: '#ffedd5', color: '#c2410c', fontWeight: 800 }
+                            : undefined
+                        }
+                      >
+                        {abierta ? 'En curso · Abierta' : r.estado}
+                      </span>
+                    </div>
+                    <div className="ra-list-mid">
+                      <span>{new Date(`${r.fecha_rendicion}T12:00:00`).toLocaleDateString('es-CL')}</span>
+                      <strong>{money(r.total)}</strong>
+                    </div>
+                    <div className="ra-list-meta">
+                      <span>{r.items} gasto(s)</span>
+                      <span>·</span>
+                      <span>{r.fotos} foto(s)</span>
+                      {r.ticket_numero && (
+                        <>
+                          <span>·</span>
+                          <span style={{ color: '#3730a3', fontWeight: 700 }}>{r.ticket_numero}</span>
+                        </>
+                      )}
+                    </div>
+                    {abierta && (
+                      <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#c2410c' }}>
+                        Toca para agregar más gastos o finalizar →
+                      </div>
                     )}
-                  </div>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
 

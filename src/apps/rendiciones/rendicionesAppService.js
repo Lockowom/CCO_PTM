@@ -20,7 +20,9 @@ const KNOWN_PREFIXES = [
   'Evidencia inválida',
   'La evidencia no fue subida',
   'Se alcanzó el máximo',
-  'Ticket de Postventa'
+  'Ticket de Postventa',
+  'La rendición ya fue',
+  'Esta rendición ya'
 ];
 
 export function friendlyError(error) {
@@ -59,6 +61,9 @@ const EXT_BY_MIME = {
 export const rendicionesApp = {
   bootstrap: () => rpc('rendicion_app_bootstrap'),
   crear: (payload) => rpc('rendicion_app_crear', { p_payload: payload }),
+  agregarItems: (rendicionId, items) =>
+    rpc('rendicion_app_agregar_items', { p_rendicion_id: rendicionId, p_items: items }),
+  finalizar: (rendicionId) => rpc('rendicion_app_finalizar', { p_rendicion_id: rendicionId }),
   misRendiciones: (limit = 50) => rpc('rendicion_app_mis_rendiciones', { p_limit: limit }),
 
   async detalle(id) {
@@ -112,13 +117,13 @@ export const rendicionesApp = {
 };
 
 /**
- * Crea la rendición y luego sube sus fotos. Si alguna foto falla la rendición
- * queda creada igual (mismo comportamiento que el formulario público).
+ * Crea la rendición (cerrada o abierta para actividad multi-día) y luego sube sus fotos.
  */
 export async function enviarRendicion(form, api = rendicionesApp) {
   const payload = {
     ...(form.solicitante_tecnico_id ? { solicitante_tecnico_id: form.solicitante_tecnico_id } : {}),
     ...(form.ticket_id ? { ticket_id: form.ticket_id } : {}),
+    ...(form.mantener_abierta ? { mantener_abierta: true } : {}),
     items: form.items.map(({ photos: _photos, ...item }) => ({ ...item }))
   };
   const report = await api.crear(payload);
@@ -128,6 +133,28 @@ export async function enviarRendicion(form, api = rendicionesApp) {
     for (const photo of item.photos || []) {
       try {
         await api.subirFoto(report.id, itemMap[item.client_id], photo);
+      } catch {
+        failed += 1;
+      }
+    }
+  }
+  return { report, failed };
+}
+
+/**
+ * Agrega nuevos gastos y fotografías a una rendición que sigue en estado 'Abierta'.
+ */
+export async function agregarGastosRendicion(rendicionId, items, api = rendicionesApp) {
+  const cleanItems = items.map(({ photos: _photos, ...item }) => ({ ...item }));
+  const report = await api.agregarItems(rendicionId, cleanItems);
+  const itemIds = Array.isArray(report?.item_ids) ? report.item_ids : [];
+  let failed = 0;
+  for (let idx = 0; idx < items.length; idx += 1) {
+    const targetItemId = itemIds[idx];
+    if (!targetItemId) continue;
+    for (const photo of items[idx].photos || []) {
+      try {
+        await api.subirFoto(rendicionId, targetItemId, photo);
       } catch {
         failed += 1;
       }

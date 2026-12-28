@@ -21,11 +21,15 @@ export default function RendicionEnviada({ report, failed, onNew, onView, onList
           <div className="ra-sent-circle" aria-hidden="true">
             ✓
           </div>
-          <h2>Rendición enviada</h2>
-          <p>Tu información se registró en CCO.</p>
+          <h2>{report.estado === 'Abierta' ? 'Rendición guardada abierta' : 'Rendición enviada'}</h2>
+          <p>
+            {report.estado === 'Abierta'
+              ? 'Puedes seguir agregando gastos y comprobantes durante tu actividad y finalizarla cuando termines.'
+              : 'Tu información se registró en CCO.'}
+          </p>
           <div className="ra-folio-box">
             <small>Folio</small>
-            <strong>{report.folio}</strong>
+            <strong>{report.folio_texto || report.folio}</strong>
             {report.total != null && <div className="ra-folio-total">Total: {money(report.total)}</div>}
             {report.ticket_numero && (
               <div className="ra-folio-total" style={{ marginTop: 6, color: '#3730a3', fontWeight: 700 }}>

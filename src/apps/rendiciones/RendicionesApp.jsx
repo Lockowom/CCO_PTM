@@ -38,6 +38,7 @@ export default function RendicionesApp() {
   const [mfa, setMfa] = useState(undefined);
   const [context, setContext] = useState(null);
   const [contextError, setContextError] = useState('');
+  const [openRendiciones, setOpenRendiciones] = useState([]);
   const [screen, setScreen] = useState({ name: 'lista' });
   const [otaStatus, setOtaStatus] = useState(null);
 
@@ -65,13 +66,24 @@ export default function RendicionesApp() {
     await supabase.auth.signOut();
     setContext(null);
     setContextError('');
+    setOpenRendiciones([]);
     setScreen({ name: 'lista' });
+  }, []);
+
+  const refreshOpenRendiciones = useCallback(async () => {
+    try {
+      const list = await rendicionesApp.misRendiciones(50);
+      setOpenRendiciones((Array.isArray(list) ? list : []).filter((r) => r.estado === 'Abierta'));
+    } catch {
+      /* no bloquea */
+    }
   }, []);
 
   const loadContext = useCallback(async () => {
     setContextError('');
     try {
       setContext(await rendicionesApp.bootstrap());
+      refreshOpenRendiciones();
     } catch (error) {
       if (isAccessError(error)) {
         toast.error(friendlyError(error));
@@ -80,7 +92,7 @@ export default function RendicionesApp() {
         setContextError(friendlyError(error));
       }
     }
-  }, [logout]);
+  }, [logout, refreshOpenRendiciones]);
 
   useEffect(() => {
     if (!session) {
@@ -131,8 +143,22 @@ export default function RendicionesApp() {
       <NuevaRendicion
         context={context}
         online={online}
-        onBack={() => setScreen({ name: 'lista' })}
-        onCreated={({ report, failed }) => setScreen({ name: 'enviada', report, failed })}
+        appendTarget={screen.appendTarget || null}
+        openRendiciones={openRendiciones}
+        onBack={() =>
+          screen.appendTarget
+            ? setScreen({ name: 'detalle', id: screen.appendTarget.id })
+            : setScreen({ name: 'lista' })
+        }
+        onOpenExisting={(id) => setScreen({ name: 'detalle', id })}
+        onAppended={() => {
+          refreshOpenRendiciones();
+          setScreen({ name: 'detalle', id: screen.appendTarget.id });
+        }}
+        onCreated={({ report, failed }) => {
+          refreshOpenRendiciones();
+          setScreen({ name: 'enviada', report, failed });
+        }}
       />
     );
   } else if (screen.name === 'enviada') {
@@ -150,7 +176,11 @@ export default function RendicionesApp() {
       <DetalleRendicion
         id={screen.id}
         online={online}
-        onBack={() => setScreen({ name: screen.returnTo || 'lista' })}
+        onBack={() => {
+          refreshOpenRendiciones();
+          setScreen({ name: screen.returnTo || 'lista' });
+        }}
+        onAddMore={(rendicion) => setScreen({ name: 'nueva', appendTarget: rendicion })}
       />
     );
   } else {
@@ -158,7 +188,10 @@ export default function RendicionesApp() {
       <MisRendiciones
         context={context}
         online={online}
-        onNew={() => setScreen({ name: 'nueva' })}
+        onNew={() => {
+          refreshOpenRendiciones();
+          setScreen({ name: 'nueva' });
+        }}
         onOpen={(id) => setScreen({ name: 'detalle', id })}
         onLogout={logout}
         onCheckUpdate={() => checkRendicionesOTA(setOtaStatus, { manual: true })}

@@ -4,6 +4,17 @@ Registro oficial de mejoras funcionales, arquitectura, base de datos y lanzamien
 
 ---
 
+## CCO `v1.55.192` & APK Rendiciones `v1.0.5` — 2026-12-28
+- **Rendiciones abiertas multi-día (`20261228200000_rendiciones_abiertas_multidia.sql`, `NuevaRendicion.jsx`, `DetalleRendicion.jsx`, `MisRendiciones.jsx`, `RendicionesApp.jsx`, `Admin/Rendiciones.jsx`)**:
+  - Permite guardar una rendición en estado **`Abierta`** para actividades de varios días (ej. 1 semana) sin cerrarla automáticamente.
+  - Al seleccionar un ticket que ya tiene una rendición abierta, avisa al técnico y ofrece continuar el mismo folio para no duplicar rendiciones.
+  - Desde el detalle de una rendición abierta se pueden **agregar más gastos y boletas** (hasta 50 gastos y 40 fotos, sin límite de 24 h) y **Finalizar y enviar** cuando termina la actividad.
+- **Corrección fotos en iOS (`NuevaRendicion.jsx`, `RendicionPublica.jsx`)**:
+  - Eliminado `capture="environment"` y cambiado a `accept="image/*"` para que en iPhone/Safari se muestre el menú nativo (Fototeca / Tomar foto / Seleccionar archivo) en lugar de forzar solo cámara.
+- **Versión Web móvil / PWA para iPhone (`RendicionesIosWeb.jsx`, `TicketsIosWeb.jsx`, `manifest-rendiciones.webmanifest`, `manifest-tickets.webmanifest`)**:
+  - Habilitadas las rutas `/app-rendiciones` y `/app-tickets` con login CCO, banner de instalación en pantalla de inicio para iOS y navegación móvil limpia.
+- **OTA Android**: publicadas **APK Rendiciones `v1.0.5`** (`versionCode 5`) y **APK WMS CCO `v1.55.192`** (`versionCode 129`).
+
 ## CCO `v1.55.191` — 2026-12-28
 - **Post-Venta · Correlativo de Tickets (`20261228160000_fix_postventa_tickets_correlativo.sql`, `SolicitudPublica.jsx`)**:
   - Renumeración atómica de todos los tickets existentes a secuencia continua `TKT-2026-001` .. `TKT-2026-008` (sincronizada con `CAL-2026-001` .. `CAL-2026-008` y con las referencias en Calidad sin enlaces rotos).

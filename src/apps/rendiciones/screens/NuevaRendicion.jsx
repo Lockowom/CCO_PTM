@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { optimizePhoto } from '../../../services/rendicionesService';
 import {
@@ -8,11 +8,25 @@ import {
   TIPOS_DOCUMENTO,
   validateRendicion
 } from '../../../lib/rendicionValidation';
-import { enviarRendicion, friendlyError } from '../rendicionesAppService';
+import {
+  agregarGastosRendicion,
+  enviarRendicion,
+  friendlyError
+} from '../rendicionesAppService';
 
 const money = (value) => `$ ${Number(value || 0).toLocaleString('es-CL')}`;
 
-export default function NuevaRendicion({ context, online, onBack, onCreated }) {
+export default function NuevaRendicion({
+  context,
+  online,
+  onBack,
+  onCreated,
+  appendTarget = null,
+  openRendiciones = [],
+  onOpenExisting,
+  onAppended
+}) {
+  const isAppend = Boolean(appendTarget?.id);
   const [selectedTecnicoId, setSelectedTecnicoId] = useState(() => context.tecnico?.id || '');
   const [selectedTicketId, setSelectedTicketId] = useState('');
   const [items, setItems] = useState(() => [emptyRendicionItem()]);
@@ -26,6 +40,13 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
     subcategorias: [],
     relaciones: []
   };
+
+  const existingOpenForTicket = useMemo(() => {
+    if (isAppend || !selectedTicketId) return null;
+    return (openRendiciones || []).find(
+      (r) => r.estado === 'Abierta' && r.ticket_id === selectedTicketId
+    );
+  }, [isAppend, openRendiciones, selectedTicketId]);
 
   const subcategories = useMemo(() => {
     const byCode = Object.fromEntries((catalogs.subcategorias || []).map((s) => [s.codigo, s]));
@@ -73,8 +94,8 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
 
   const addPhotos = async (index, files) => {
     const currentCount = items.reduce((acc, item) => acc + item.photos.length, 0);
-    const available = Math.min(3 - items[index].photos.length, 10 - currentCount);
-    if (available <= 0) return toast.error('Máximo 3 fotos por gasto y 10 por rendición.');
+    const available = Math.min(3 - items[index].photos.length, 40 - currentCount);
+    if (available <= 0) return toast.error('Máximo 3 fotos por gasto y 40 por rendición.');
     try {
       const optimized = [];
       for (const file of [...files].slice(0, available)) {
@@ -87,8 +108,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
     }
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
+  const runSubmit = async ({ mantenerAbierta = false } = {}) => {
     if (!online) return toast.error('Necesitas internet para enviar la rendición.');
     if (!context.envios_habilitados)
       return toast.error('Los envíos desde la APK están deshabilitados.');
@@ -100,11 +120,15 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
       monto: Number(item.monto)
     }));
 
-    const tecnicoId = context.tecnico?.id || selectedTecnicoId;
+    const tecnicoId = isAppend
+      ? appendTarget.solicitante_tecnico_id || context.tecnico?.id || 'append'
+      : context.tecnico?.id || selectedTecnicoId;
+
     const found = validateRendicion({
       solicitante_tecnico_id: tecnicoId,
       items: normalizedItems.map(({ photos: _p, ...rest }) => rest)
     });
+    if (isAppend) delete found.solicitante_tecnico_id;
     setErrors(found);
     if (Object.keys(found).length) {
       toast.error('Revisa los campos marcados antes de enviar.');
@@ -113,17 +137,35 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
 
     setBusy(true);
     try {
-      const result = await enviarRendicion({
-        solicitante_tecnico_id: tecnicoId,
-        ...(selectedTicketId ? { ticket_id: selectedTicketId } : {}),
-        items: normalizedItems
-      });
-      onCreated(result);
+      if (isAppend) {
+        const result = await agregarGastosRendicion(appendTarget.id, normalizedItems);
+        if (result.failed > 0) {
+          toast.warning(
+            `Gastos agregados a ${appendTarget.folio_texto}, pero ${result.failed} foto(s) no se pudieron subir.`
+          );
+        } else {
+          toast.success(`Gastos agregados a ${appendTarget.folio_texto}.`);
+        }
+        onAppended?.(result);
+      } else {
+        const result = await enviarRendicion({
+          solicitante_tecnico_id: tecnicoId,
+          ...(selectedTicketId ? { ticket_id: selectedTicketId } : {}),
+          ...(mantenerAbierta ? { mantener_abierta: true } : {}),
+          items: normalizedItems
+        });
+        onCreated(result);
+      }
     } catch (e) {
       toast.error(friendlyError(e));
     } finally {
       setBusy(false);
     }
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    runSubmit({ mantenerAbierta: false });
   };
 
   const fieldError = (key) =>
@@ -141,7 +183,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
           </div>
           <div className="ra-navy-titles">
             <h1>CCO Rendiciones</h1>
-            <p>Sesión iniciada</p>
+            <p>{isAppend ? `Continuando ${appendTarget.folio_texto}` : 'Sesión iniciada'}</p>
           </div>
         </div>
       </header>
@@ -149,68 +191,135 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
       <main className="ra-shell">
         <div className="ra-page-intro">
           <div>
-            <h2>Nueva rendición</h2>
-            <p>Registra tus gastos y comprobantes</p>
+            <h2>{isAppend ? `Agregar gastos · ${appendTarget.folio_texto}` : 'Nueva rendición'}</h2>
+            <p>
+              {isAppend
+                ? 'Se sumarán al mismo folio abierto sin crear una rendición nueva'
+                : 'Registra tus gastos y comprobantes'}
+            </p>
           </div>
           <span className="ra-count-pill">{items.length}/15</span>
         </div>
 
         <form className="ra-form" onSubmit={submit} noValidate>
-          <section className="ra-card">
-            <h3 className="ra-step-title">
-              <span className="ra-step-num">01</span> Datos del técnico
-            </h3>
-            <p className="ra-step-sub">Responsable y visita asociada</p>
-            {context.puede_elegir_tecnico ? (
-              <label>
-                <span>Técnico Postventa *</span>
-                <select
-                  value={selectedTecnicoId}
-                  onChange={(e) => setSelectedTecnicoId(e.target.value)}
+          {isAppend ? (
+            <section
+              className="ra-card"
+              style={{ borderColor: '#f36b10', background: '#fffaf5' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div>
+                  <small className="ra-muted">Rendición abierta en curso</small>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: '#0c1d38' }}>
+                    {appendTarget.folio_texto}
+                  </div>
+                </div>
+                <span
+                  className="ra-badge"
+                  style={{ background: '#ffedd5', color: '#c2410c', fontWeight: 800 }}
                 >
-                  <option value="">Selecciona un técnico…</option>
-                  {(catalogs.tecnicos || []).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.nombre}
-                    </option>
-                  ))}
-                </select>
-                {fieldError('solicitante_tecnico_id')}
-              </label>
-            ) : (
-              <div className="ra-readonly-box">
-                <span>{context.tecnico?.nombre || context.usuario?.nombre}</span>
-                <span className="ra-readonly-tag">Cuenta CCO</span>
+                  Abierta
+                </span>
               </div>
-            )}
-
-            {tickets.length > 0 && (
-              <label style={{ marginTop: 12, display: 'block' }}>
-                <span>Ticket / Visita Postventa (opcional)</span>
-                <select
-                  value={selectedTicketId}
-                  onChange={(e) => setSelectedTicketId(e.target.value)}
-                >
-                  <option value="">Sin ticket asociado</option>
-                  {tickets.map((tk) => {
-                    const fecha = tk.fecha_programada
-                      ? ` · ${new Date(`${tk.fecha_programada}T12:00:00`).toLocaleDateString('es-CL')}${tk.hora_programada ? ` ${tk.hora_programada}` : ''}`
-                      : '';
-                    return (
-                      <option key={tk.id} value={tk.id}>
-                        {tk.numero} · {tk.cliente}
-                        {fecha}
+              <p className="ra-muted" style={{ marginTop: 6 }}>
+                Acumulado actual: <strong>{money(appendTarget.total)}</strong> · Cuando termines la actividad podrás finalizarla desde el detalle.
+              </p>
+            </section>
+          ) : (
+            <section className="ra-card">
+              <h3 className="ra-step-title">
+                <span className="ra-step-num">01</span> Datos del técnico
+              </h3>
+              <p className="ra-step-sub">Responsable y visita asociada</p>
+              {context.puede_elegir_tecnico ? (
+                <label>
+                  <span>Técnico Postventa *</span>
+                  <select
+                    value={selectedTecnicoId}
+                    onChange={(e) => setSelectedTecnicoId(e.target.value)}
+                  >
+                    <option value="">Selecciona un técnico…</option>
+                    {(catalogs.tecnicos || []).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nombre}
                       </option>
-                    );
-                  })}
-                </select>
-              </label>
-            )}
-          </section>
+                    ))}
+                  </select>
+                  {fieldError('solicitante_tecnico_id')}
+                </label>
+              ) : (
+                <div className="ra-readonly-box">
+                  <span>{context.tecnico?.nombre || context.usuario?.nombre}</span>
+                  <span className="ra-readonly-tag">Cuenta CCO</span>
+                </div>
+              )}
+
+              {tickets.length > 0 && (
+                <label style={{ marginTop: 12, display: 'block' }}>
+                  <span>Ticket / Visita Postventa (opcional)</span>
+                  <select
+                    value={selectedTicketId}
+                    onChange={(e) => setSelectedTicketId(e.target.value)}
+                  >
+                    <option value="">Sin ticket asociado</option>
+                    {tickets.map((tk) => {
+                      const fecha = tk.fecha_programada
+                        ? ` · ${new Date(`${tk.fecha_programada}T12:00:00`).toLocaleDateString('es-CL')}${tk.hora_programada ? ` ${tk.hora_programada}` : ''}`
+                        : '';
+                      return (
+                        <option key={tk.id} value={tk.id}>
+                          {tk.numero} · {tk.cliente}
+                          {fecha}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+              )}
+
+              {existingOpenForTicket && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: 12,
+                    padding: '12px 13px',
+                    borderRadius: 12,
+                    background: '#fff7ed',
+                    border: '1px solid #fdba74',
+                    color: '#9a3412',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    fontSize: 13
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                    <FolderOpen size={16} />
+                    <span>
+                      Ya tienes una rendición abierta ({existingOpenForTicket.folio_texto}) para este ticket.
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 12.5, color: '#7c2d12' }}>
+                    Agrega los nuevos gastos ahí para mantener toda la actividad en un solo folio.
+                  </p>
+                  {onOpenExisting && (
+                    <button
+                      type="button"
+                      className="ra-btn"
+                      style={{ padding: '9px 14px', fontSize: 13.5 }}
+                      onClick={() => onOpenExisting(existingOpenForTicket.id)}
+                    >
+                      Continuar {existingOpenForTicket.folio_texto} →
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="ra-card">
             <h3 className="ra-step-title">
-              <span className="ra-step-num">02</span> Gastos
+              <span className="ra-step-num">{isAppend ? '01' : '02'}</span> {isAppend ? 'Nuevos gastos' : 'Gastos'}
             </h3>
             <p className="ra-step-sub">Descripción · Fecha · Monto</p>
 
@@ -338,8 +447,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
                   <label className="ra-photo-picker ra-full">
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-                      capture="environment"
+                      accept="image/*"
                       multiple
                       onChange={(e) => {
                         if (e.target.files?.length) addPhotos(index, e.target.files);
@@ -347,7 +455,7 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
                       }}
                     />
                     <span>
-                      ＋ Adjuntar fotografía {item.photos.length > 0 ? `(${item.photos.length}/3)` : ''}
+                      ＋ Adjuntar o tomar foto {item.photos.length > 0 ? `(${item.photos.length}/3)` : ''}
                     </span>
                   </label>
 
@@ -390,18 +498,46 @@ export default function NuevaRendicion({ context, online, onBack, onCreated }) {
 
           {fieldError('items')}
 
-          <footer className="ra-submit-bar">
+          <footer className="ra-submit-bar" style={{ flexWrap: 'wrap' }}>
             <div>
-              <small className="ra-muted">Total</small>
+              <small className="ra-muted">{isAppend ? 'A sumar' : 'Total'}</small>
               <strong>{money(total)}</strong>
             </div>
-            <button
-              type="submit"
-              className="ra-btn"
-              disabled={busy || !online || !context.envios_habilitados}
-            >
-              {busy ? 'Enviando…' : 'Enviar rendición'}
-            </button>
+            {isAppend ? (
+              <button
+                type="submit"
+                className="ra-btn"
+                disabled={busy || !online || !context.envios_habilitados}
+              >
+                {busy ? 'Guardando…' : 'Agregar gastos'}
+              </button>
+            ) : (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="ra-btn ra-btn-secondary"
+                  style={{
+                    padding: '11px 13px',
+                    fontSize: 13.5,
+                    borderColor: '#f36b10',
+                    color: '#c2410c',
+                    background: '#fff7ed'
+                  }}
+                  disabled={busy || !online || !context.envios_habilitados}
+                  onClick={() => runSubmit({ mantenerAbierta: true })}
+                >
+                  {busy ? 'Guardando…' : 'Guardar abierta'}
+                </button>
+                <button
+                  type="submit"
+                  className="ra-btn"
+                  style={{ padding: '11px 15px', fontSize: 14 }}
+                  disabled={busy || !online || !context.envios_habilitados}
+                >
+                  {busy ? 'Enviando…' : 'Enviar rendición'}
+                </button>
+              </div>
+            )}
           </footer>
         </form>
       </main>
