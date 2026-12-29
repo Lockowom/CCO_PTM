@@ -30,13 +30,13 @@ import LocationObservations from './locations/LocationObservations';
 import LocationPlanning from './locations/LocationPlanning';
 import LocationScanner from './locations/LocationScanner';
 import LogisticUnitHistory from './locations/LogisticUnitHistory';
-import LocationDrafts from './locations/LocationDrafts';
+import LocationDrafts from './locations/LocationDrafts.jsx';
 import LocationDimensions from './locations/LocationDimensions';
 import LocationRackGrid from './locations/LocationRackGrid';
 import LocationFindings from './locations/LocationFindings';
-import OfflineLocationCatalog from './locations/OfflineLocationCatalog';
+import OfflineLocationCatalog from './locations/OfflineLocationCatalog.jsx';
 import SpatialMap from './locations/SpatialMap';
-import LocationCommandQueue from './locations/LocationCommandQueue';
+import LocationCommandQueue from './locations/LocationCommandQueue.jsx';
 import { supabase } from '../../supabase';
 import {
   absAssignmentCopy,

@@ -78,6 +78,8 @@ const TABLE_DATA = {
   tms_postventa_tecnicos: TECNICOS
 };
 const calls = vi.hoisted(() => ({ rpc: vi.fn() }));
+const nvPanel = vi.hoisted(() => vi.fn());
+vi.mock('../services/panelPtm', () => ({ fetchNvPanelPorCanal: nvPanel }));
 const RPC_DATA = {
   pv_dashboard: DASHBOARD,
   listar_pv_tecnicos_detalle: TECNICOS,
@@ -176,6 +178,20 @@ describe('Post-Venta / Servicio Técnico (integrado en CCO)', () => {
     await waitFor(() => expect(screen.getByText(/Nuevo ticket de servicio/i)).toBeInTheDocument());
     expect(screen.getByText(/Cliente \/ Hospital/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Crear Ticket/i })).toBeInTheDocument();
+  });
+
+  it('asocia la N.V. Orange seleccionada y limpia el resultado al cambiar el número', async () => {
+    nvPanel.mockResolvedValue({ nv: '7001', canal: 'Orange', nvPtm: '97369', nvOrange: '7001', cliente: 'Hospital Regional' });
+    wrap(<Postventa />, '/postventa/tickets?tab=nuevo');
+    fireEvent.change(screen.getByLabelText('Canal de la nota de venta'), { target: { value: 'orange' } });
+    const input = screen.getByPlaceholderText(/N° de N.V./);
+    fireEvent.change(input, { target: { value: '7001' } });
+    fireEvent.click(screen.getByRole('button', { name: /Traer/i }));
+    await waitFor(() => expect(nvPanel).toHaveBeenCalledWith('7001', 'orange'));
+    expect(await screen.findByText('N.V. Orange 7001')).toBeInTheDocument();
+    expect(screen.getByText('N.V. PTM asociada')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '7002' } });
+    expect(screen.queryByText('N.V. Orange 7001')).not.toBeInTheDocument();
   });
 
   it('la Bandeja de Correos (deep-link ?tab=bandeja) muestra los casos de correo por gestionar', async () => {

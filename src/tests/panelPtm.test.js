@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 // Fila de prueba (hoisted para poder usarla dentro del mock del cliente supabase).
 const { FILA } = vi.hoisted(() => ({
   FILA: {
-    nv_ptm: 97369, cliente: 'BLUE PANDA SPA', vendedor: 'Sebastian Fraiman',
+    nv_ptm: 97369, nv_orange: '7001', cliente: 'BLUE PANDA SPA', vendedor: 'Sebastian Fraiman',
     factura: null, guia: 'G-123', transportista: null, empresa_transporte: 'STARKEN',
     bultos: 4, estado: 'Shipping', tipo_despacho: 'Normal', urgente: true,
     numero_envio: 'ENV-9', fecha_compromiso: '2026-07-14', fecha_despacho: null,
@@ -18,18 +18,19 @@ vi.mock('../supabase', () => ({
   supabase: {
     from: () => {
       let nvArg = null;
+      let nvCol = null;
       const b = {
         select: () => b,
-        eq: (_col, v) => { nvArg = v; return b; },
+        eq: (col, v) => { nvCol = col; nvArg = v; return b; },
         order: () => b,
-        limit: () => Promise.resolve({ data: nvArg === 97369 ? [FILA] : [], error: null }),
+        limit: () => Promise.resolve({ data: (nvCol === 'nv_ptm' && nvArg === 97369) || (nvCol === 'nv_orange' && nvArg === '7001') ? [FILA] : nvCol === 'nv_orange' && nvArg === '9999' ? [FILA, FILA] : [], error: null }),
       };
       return b;
     },
   },
 }));
 
-const { fetchNvPanel, mapNvPanel } = await import('../services/panelPtm');
+const { fetchNvPanel, fetchNvPanelPorCanal, mapNvPanel } = await import('../services/panelPtm');
 
 describe('Info de la N.V para Calidad · Salida (tms_operaciones CCO)', () => {
   it('mapNvPanel normaliza la fila (transportista cae a empresa_transporte)', () => {
@@ -47,5 +48,17 @@ describe('Info de la N.V para Calidad · Salida (tms_operaciones CCO)', () => {
     expect(i.cliente).toBe('BLUE PANDA SPA');
     expect(await fetchNvPanel('1')).toBeNull();
     expect(await fetchNvPanel('')).toBeNull();
+  });
+
+  it('busca Orange por su propio número y conserva la N.V. PTM vinculada', async () => {
+    const info = await fetchNvPanelPorCanal('7001', 'orange');
+    expect(info).toMatchObject({ nv: '7001', canal: 'Orange', nvPtm: '97369', nvOrange: '7001' });
+    expect(await fetchNvPanelPorCanal('7001', 'ptm')).toBeNull();
+  });
+
+  it('no asocia resultados ambiguos o canales inválidos', async () => {
+    await expect(fetchNvPanelPorCanal('9999', 'orange')).rejects.toThrow('más de una');
+    await expect(fetchNvPanelPorCanal('7001', 'otro')).rejects.toThrow('canal válido');
+    await expect(fetchNvPanelPorCanal('ABC', 'ptm')).rejects.toThrow('numérica');
   });
 });

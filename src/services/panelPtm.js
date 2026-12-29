@@ -47,3 +47,25 @@ export async function fetchNvPanel(nv) {
   if (error) throw new Error(error.message);
   return mapNvPanel((data && data[0]) || null);
 }
+
+// Postventa requiere resolver el canal explícitamente para evitar asociar dos
+// notas diferentes que compartan número. La consulta de Calidad sigue intacta.
+export async function fetchNvPanelPorCanal(nv, canal) {
+  const valor = String(nv || '').trim();
+  if (!valor) return null;
+  if (!['ptm', 'orange'].includes(canal)) throw new Error('Selecciona un canal válido.');
+  if (canal === 'ptm' && !/^\d+$/.test(valor)) throw new Error('La N.V. PTM debe ser numérica.');
+  if (canal === 'orange' && !/^[a-z0-9-]+$/i.test(valor)) throw new Error('La N.V. Orange contiene caracteres no válidos.');
+  const columna = canal === 'orange' ? 'nv_orange' : 'nv_ptm';
+  const { data, error } = await supabase
+    .from(OPERACIONES_READ_VIEW)
+    .select(`${CAMPOS}, nv_orange`)
+    .eq(columna, canal === 'ptm' ? Number(valor) : valor)
+    .order('fecha_estado', { ascending: false })
+    .limit(2);
+  if (error) throw new Error(error.message);
+  if ((data || []).length > 1) throw new Error('Hay más de una N.V. con ese número y canal. Verifica la información en el Panel antes de asociarla.');
+  const row = data?.[0];
+  if (!row) return null;
+  return { ...mapNvPanel(row), nv: String(row[columna] ?? ''), canal: canal === 'orange' ? 'Orange' : 'PTM', nvPtm: String(row.nv_ptm ?? ''), nvOrange: String(row.nv_orange ?? '') };
+}

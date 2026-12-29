@@ -35,7 +35,7 @@ import { exportToExcel } from '../../lib/exportExcel';
 import { signedUrls } from '../../lib/storageUrl';
 import { comunasDeRegion } from '../../constants/comunasChile';
 import { publicUrl, publicBaseUrl } from '../../lib/publicUrl';
-import { fetchNvPanel } from '../../services/panelPtm';
+import { fetchNvPanelPorCanal } from '../../services/panelPtm';
 import { puedeVerTab } from '../../constants/permissions';
 import { puedeVerCorreosPostventa } from '../../domain/access/postventaMailAccess';
 import TicketDocumentos from './TicketDocumentos';
@@ -971,17 +971,18 @@ function TabNuevo({ onCreated }) {
   const [f, setF] = useState(FORM_VACIO);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const [buscandoNv, setBuscandoNv] = useState(false);
+  const [canalNv, setCanalNv] = useState('ptm');
 
   // Asociar una N.V. del Panel PTM (opcional): trae cliente, vendedor y la
   // trazabilidad del proceso (estado, factura, guía, transportista, fechas).
   const buscarNv = async () => {
-    const num = String(f.nv || '').replace(/[^0-9]/g, '');
+    const num = String(f.nv || '').trim();
     if (!num) return toast.error('Escribe el número de N.V.');
     setBuscandoNv(true);
     try {
-      const info = await fetchNvPanel(num);
+      const info = await fetchNvPanelPorCanal(num, canalNv);
       if (!info) {
-        toast.info(`La N.V. ${num} no está en el Panel PTM`);
+        toast.info(`La N.V. ${num} no está en el canal ${canalNv === 'orange' ? 'Orange' : 'PTM'} del Panel`);
         setF((p) => ({ ...p, nv_info: null }));
         return;
       }
@@ -1019,6 +1020,7 @@ function TabNuevo({ onCreated }) {
       const t = await crear.mutateAsync(payload);
       toast.success(`Ticket ${t.numero} creado`);
       setF(FORM_VACIO);
+      setCanalNv('ptm');
       onCreated?.();
     } catch (e) {
       toast.error(e.message || 'Error al crear el ticket');
@@ -1039,13 +1041,18 @@ function TabNuevo({ onCreated }) {
         <label className="text-[10px] font-black text-indigo-500 uppercase tracking-widest flex items-center gap-1.5">
           <Link2 size={13} /> Asociar a Nota de Venta (opcional)
         </label>
-        <div className="flex gap-2 mt-1.5">
+        <div className="flex gap-2 mt-1.5 flex-wrap sm:flex-nowrap">
+          <select aria-label="Canal de la nota de venta" value={canalNv} disabled={buscandoNv} onChange={(e) => { setCanalNv(e.target.value); setF((p) => ({ ...p, nv_info: null })); }} className="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+            <option value="ptm">PTM</option>
+            <option value="orange">Orange</option>
+          </select>
           <input
             value={f.nv}
-            onChange={(e) => set('nv', e.target.value.replace(/[^0-9]/g, ''))}
+            disabled={buscandoNv}
+            onChange={(e) => setF((p) => ({ ...p, nv: e.target.value, nv_info: null }))}
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), buscarNv())}
             placeholder="N° de N.V. (solo si aplica)"
-            inputMode="numeric"
+            inputMode={canalNv === 'ptm' ? 'numeric' : 'text'}
             className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-indigo-400"
           />
           <button
@@ -1071,7 +1078,7 @@ function TabNuevo({ onCreated }) {
         {f.nv_info && (
           <div className="mt-3 rounded-lg bg-white border border-indigo-100 p-3 text-xs space-y-2 anim-fade-up">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="font-black text-slate-800">N.V. {f.nv_info.nv}</span>
+              <span className="font-black text-slate-800">N.V. {f.nv_info.canal} {f.nv_info.nv}</span>
               {f.nv_info.estado && (
                 <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-black text-[10px] uppercase tracking-wide">
                   {f.nv_info.estado}
@@ -1085,6 +1092,7 @@ function TabNuevo({ onCreated }) {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-slate-600">
               <Dato k="Cliente" v={f.nv_info.cliente} />
+              {f.nv_info.nvPtm && f.nv_info.nvOrange && <Dato k={f.nv_info.canal === 'Orange' ? 'N.V. PTM asociada' : 'N.V. Orange asociada'} v={f.nv_info.canal === 'Orange' ? f.nv_info.nvPtm : f.nv_info.nvOrange} />}
               <Dato k="Vendedor" v={f.nv_info.vendedor} />
               <Dato k="Factura" v={f.nv_info.factura} icon={FileText} />
               <Dato k="Guía" v={f.nv_info.guia} />
@@ -1471,7 +1479,7 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
             <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-4 py-3 text-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
                 <span className="font-black text-indigo-800 flex items-center gap-1.5">
-                  <Link2 size={14} /> N.V. {ticket.nv}
+                  <Link2 size={14} /> N.V. {ticket.nv_info?.canal ? `${ticket.nv_info.canal} ` : ''}{ticket.nv}
                   {ticket.vendedor ? ` · Vendedor: ${ticket.vendedor}` : ''}
                 </span>
                 {ticket.nv_info?.estado && (
@@ -1483,6 +1491,7 @@ function ModalEditar({ ticket, canManage, canSupervise, onClose }) {
               {ticket.nv_info && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-slate-600 mt-2">
                   <Dato k="Cliente" v={ticket.nv_info.cliente} />
+                  {ticket.nv_info.nvPtm && ticket.nv_info.nvOrange && <Dato k={ticket.nv_info.canal === 'Orange' ? 'N.V. PTM asociada' : 'N.V. Orange asociada'} v={ticket.nv_info.canal === 'Orange' ? ticket.nv_info.nvPtm : ticket.nv_info.nvOrange} />}
                   <Dato k="Factura" v={ticket.nv_info.factura} icon={FileText} />
                   <Dato k="Guía" v={ticket.nv_info.guia} />
                   <Dato k="Transportista" v={ticket.nv_info.transportista} icon={Truck} />
