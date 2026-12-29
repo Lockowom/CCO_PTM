@@ -21,7 +21,7 @@ create table public.rendicion_categoria_subcategoria(categoria_codigo text,subca
 insert into public.rendicion_categorias values ('qa','QA');
 insert into public.rendicion_subcategorias values ('transporte','Transporte');
 insert into public.rendicion_categoria_subcategoria values ('qa','transporte');
-create table public.rendicion_items(id uuid default gen_random_uuid(),rendicion_id uuid,orden integer,fecha date,categoria_codigo text,subcategoria_codigo text,categoria_nombre text,subcategoria_nombre text,descripcion text,monto numeric,tipo_documento text,numero_documento text);
+create table public.rendicion_items(id uuid default gen_random_uuid(),rendicion_id uuid,orden integer constraint rendicion_items_orden_check check (orden between 1 and 15),fecha date,categoria_codigo text,subcategoria_codigo text,categoria_nombre text,subcategoria_nombre text,descripcion text,monto numeric,tipo_documento text,numero_documento text,unique (rendicion_id,orden));
 create function public.crear_rendicion_publica(text,text,jsonb,text) returns jsonb language plpgsql as $$
 declare r uuid; i uuid;
 begin
