@@ -749,12 +749,13 @@ export async function buscarNvCatalogo(canal, nv) {
   const cached = getFreshMapCache(nvCatalogoCache, cacheKey, NV_CATALOGO_CACHE_TTL_MS);
   if (cached) return cached;
   const run = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('tms_nv_catalogo')
       .select('cliente, vendedor, fecha_aprobacion, centro_costo, division')
       .eq('canal', String(canal).toLowerCase())
       .eq('nv', t)
       .limit(1);
+    if (error) throw error;
     return setMapCacheValue(nvCatalogoCache, cacheKey, (data && data[0]) || null);
   };
   const promise = run().catch((error) => {

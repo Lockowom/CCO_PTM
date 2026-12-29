@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('../supabase', () => ({ supabase: {} }));
 
 import { buscarOperacionesUltraLocal, mapOperacionRow } from '../pages/Panel/ingresar/ingresarService';
 import OrangeAsociada from '../pages/Panel/ingresar/components/OrangeAsociada';
+import FormNV from '../pages/Panel/ingresar/components/FormNV';
+import { useFormNVStore } from '../pages/Panel/ingresar/store/useFormNVStore';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); useFormNVStore.getState().reset(); });
 
 describe('N.V. Orange asociada', () => {
   it('conserva la operación PTM y permite encontrarla por cualquiera de sus dos números', () => {
@@ -26,5 +28,16 @@ describe('N.V. Orange asociada', () => {
     expect(screen.getByText('N.V. Orange asociada: 004521')).toBeTruthy();
     view.rerender(<OrangeAsociada numero="" />);
     expect(screen.queryByText(/N.V. Orange asociada/)).toBeNull();
+  });
+
+  it('valida el número escrito tanto con el botón como con Enter', () => {
+    useFormNVStore.setState({ mode: 'create', orangeAssociationRequired: true, orangeAssociationNv: '1023' });
+    const lookup = vi.fn();
+    render(<FormNV options={{}} transportistasOpts={[]} vendedoresMaestro={[]} onLookupOrange={lookup} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Validar' }));
+    expect(lookup).toHaveBeenLastCalledWith('1023');
+    fireEvent.keyDown(screen.getByPlaceholderText('Ej. 1017'), { key: 'Enter', code: 'Enter' });
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(lookup).toHaveBeenLastCalledWith('1023');
   });
 });

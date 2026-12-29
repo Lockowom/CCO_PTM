@@ -2177,8 +2177,13 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
         orangeAssociationLoading: true,
         orangeAssociationError: ''
       });
+      const sigueSiendoLaMismaConsulta = () => {
+        const actual = useFormNVStore.getState();
+        return actual.orangeAssociationRequired && actual.orangeAssociationNv === nv;
+      };
       try {
         const data = await lookupOrangeAssociation(nv, getCommercialFallback());
+        if (!sigueSiendoLaMismaConsulta()) return null;
         if (!data) {
           s.patch({
             orangeAssociationData: null,
@@ -2194,6 +2199,7 @@ function TabIngresar({ puedeEscribir, puedeAprobarReapertura }) {
         });
         return data;
       } catch (error) {
+        if (!sigueSiendoLaMismaConsulta()) return null;
         s.patch({
           orangeAssociationData: null,
           orangeAssociationLoading: false,

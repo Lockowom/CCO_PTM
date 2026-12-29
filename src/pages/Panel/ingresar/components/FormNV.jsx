@@ -743,6 +743,7 @@ export default function FormNV({
                   <input
                     type="text"
                     value={orangeAssociationNv}
+                    disabled={orangeAssociationLoading}
                     onChange={(e) =>
                       patch({
                         orangeAssociationNv: e.target.value,
@@ -753,7 +754,7 @@ export default function FormNV({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        onLookupOrange?.();
+                        onLookupOrange?.(orangeAssociationNv);
                       }
                     }}
                     placeholder="Ej. 1017"
@@ -761,7 +762,7 @@ export default function FormNV({
                   />
                   <button
                     type="button"
-                    onClick={onLookupOrange}
+                    onClick={() => onLookupOrange?.(orangeAssociationNv)}
                     disabled={orangeAssociationLoading || !String(orangeAssociationNv || '').trim()}
                     className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 disabled:opacity-50"
                   >
