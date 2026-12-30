@@ -7,8 +7,8 @@ export const ROUTE_PERMISSIONS = {
   '/tms/pda': ['view_tms', 'manage_tms', 'manage_panel'], // app del chofer
 
   // Inbound
-  '/inbound/reception': ['view_reception', 'process_reception'],
-  '/inbound/reception-nacional': ['view_reception', 'process_reception'],
+  '/inbound/reception': ['view_reception', 'process_reception', 'edit_reception'],
+  '/inbound/reception-nacional': ['view_reception', 'process_reception', 'edit_reception'],
   '/inbound/entry': ['view_entry', 'process_entry'],
   '/inbound/cubing': ['view_reception', 'process_reception'],
   '/inbound/data-import': ['manage_data_import'],

@@ -247,6 +247,7 @@ export const APP_PERMISSIONS = [
       { id: 'process_entry', label: 'Procesar Ingresos' },
       { id: 'view_reception', label: 'Ver Recepción/Cubicaje' },
       { id: 'process_reception', label: 'Gestionar Recepción' },
+      { id: 'edit_reception', label: 'Crear y editar recepciones' },
       { id: 'manage_data_import', label: 'Carga Masiva de Datos' }
     ]
   },

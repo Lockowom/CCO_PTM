@@ -119,12 +119,13 @@ async function fetchRecepcionItemsNacionalesAll(recepcionId) {
 }
 
 const ReceptionNacional = () => {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const { startScan, isScanning, isSupportedDevice } = useBarcodeScanner();
   const containerRef = useRef(null);
-  const canManageReception =
+  const canDeleteReception =
     user?.rol === 'ADMIN' || user?.es_admin_delegado === true || user?.rol === 'CONTROL_CALIDAD';
+  const canManageReception = canDeleteReception || hasPermission('edit_reception');
 
   // Vista: 'dashboard' | 'form'
   const [view, setView] = useState('dashboard');
@@ -231,7 +232,7 @@ const ReceptionNacional = () => {
   };
   const ensureReceptionWriteAccess = () => {
     if (canManageReception) return true;
-    toast.error('Solo Control Calidad o Administrador pueden modificar recepciones');
+    toast.error('Solo usuarios autorizados pueden modificar recepciones');
     return false;
   };
   const continuarBorrador = () => {
@@ -411,7 +412,7 @@ const ReceptionNacional = () => {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!canManageReception)
-        throw new Error('Solo Control Calidad o Administrador pueden guardar recepciones');
+        throw new Error('Solo usuarios autorizados pueden guardar recepciones');
       if (!header.proveedor) throw new Error('Proveedor es obligatorio');
       if (items.length === 0) throw new Error('Agrega al menos un ítem');
 
@@ -1259,7 +1260,7 @@ const ReceptionNacional = () => {
                                       className="text-slate-400 hover:text-amber-600"
                                     />
                                   </button>
-                                  <button
+                                  {canDeleteReception && <button
                                     onClick={() => deleteRecepcion(r.id, r.proveedor)}
                                     className="p-1 hover:bg-red-50 rounded transition-colors"
                                     title="Eliminar"
@@ -1268,7 +1269,7 @@ const ReceptionNacional = () => {
                                       size={14}
                                       className="text-slate-400 hover:text-red-500"
                                     />
-                                  </button>
+                                  </button>}
                                 </>
                               )}
                             </div>
@@ -1746,7 +1747,7 @@ const ReceptionNacional = () => {
               >
                 <Download size={16} /> DESCARGAR EXCEL
               </button>
-              {canManageReception && (
+              {canDeleteReception && (
                 <button
                   onClick={() => deleteRecepcion(detailModal.id, detailModal.proveedor)}
                   className="px-4 py-2 bg-white border border-red-300 hover:bg-red-50 text-red-600 rounded-lg font-bold text-sm flex items-center gap-2 transition-colors ml-auto"
